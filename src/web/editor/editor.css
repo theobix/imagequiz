@@ -125,7 +125,6 @@
 .live-guides { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 120px; pointer-events: none; }
 /* Same frame as the face editor: eyes at 50 %, chin at 93 % of the square. */
 .live-box { position: relative; width: min(78vw, 52vh); aspect-ratio: 1; box-shadow: 0 0 0 100vmax #0007; border-radius: 12px; }
-.live-oval { position: absolute; left: 19%; right: 19%; top: 10%; bottom: 7%; border: 3px dashed #ffffffcc; border-radius: 50%; }
 .live-line { position: absolute; left: 6%; right: 6%; height: 0; border-top: 3px solid #4dd0e1; }
 .live-line span { position: absolute; left: 0; top: -1.5em; font: 700 0.85rem system-ui, sans-serif; color: #4dd0e1; text-shadow: 0 1px 3px #000; }
 .live-tip { margin: 18px 24px 0; text-align: center; color: #fff; font: 600 1rem system-ui, sans-serif; text-shadow: 0 1px 4px #000; }
@@ -143,3 +142,12 @@
 .ed .live-cam .live-shutter:active { transform: scale(0.92); background: #fff; }
 .ed .live-cam .live-shutter:disabled { opacity: 0.5; }
 .live-white { position: absolute; inset: 0; background: #fff; z-index: 3; }
+
+/* Phone: the cutout runs on the PC, so show that something is happening. */
+.ed .cut-loading { position: fixed; inset: 0; z-index: 95; background: #0f111add; backdrop-filter: blur(3px);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff; text-align: center; }
+.ed .cut-loading b { font-size: 1.3rem; }
+.ed .cut-loading span { color: #aab; }
+.ed .cut-spinner { width: 56px; height: 56px; border-radius: 50%; border: 5px solid #ffffff22; border-top-color: #ffb300;
+  animation: cut-spin 0.9s linear infinite; margin-bottom: 8px; }
+@keyframes cut-spin { to { transform: rotate(360deg); } }

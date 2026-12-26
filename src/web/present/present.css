@@ -40,6 +40,8 @@ body {
 .title-qr img { width: 34vh; height: 34vh; display: block; }
 .qr-title { font-weight: 900; font-size: 3vh; margin-bottom: 1vh; }
 .qr-url { font-weight: 800; font-size: 2.4vh; margin-top: 0.6vh; }
+.qr-help { margin-top: 1.4vh; max-width: 36vh; font-size: 2vh; line-height: 1.35; }
+.qr-help b { font-weight: 800; }
 .tree { position: absolute; bottom: 14vh; height: 50vh; z-index: 1; }
 .tree-left { left: 2vw; }
 .tree-right { right: 2vw; transform: scaleX(-1); }

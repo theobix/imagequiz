@@ -85,6 +85,13 @@ function TitleSlide({ game, state, theme }: { game: PublicGame; state: SessionSt
           <div className="qr-title">Bli med med mobilen 📱</div>
           {qr && <img src={qr} alt="" />}
           <div className="qr-url">{shortUrl(state.joinUrl)}</div>
+          {state.joinUrl.startsWith('https') && (
+            // The PC's own certificate: phones warn the first time.
+            <div className="qr-help">
+              Står det <b>«Tilkoblingen er ikke privat»</b>?<br />
+              Trykk <b>Avansert</b> og så <b>Fortsett</b>. Det er trygt – det er bare denne PC-en.
+            </div>
+          )}
         </div>
       </div>
     </div>

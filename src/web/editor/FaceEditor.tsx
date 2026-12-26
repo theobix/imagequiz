@@ -4,7 +4,7 @@ import { Avatar, FACE_GUIDES } from '../components/Avatar';
 import type { HeadMask } from './segment';
 import { LiveCamera, liveCameraAvailable } from './LiveCamera';
 
-/** Finds head + hair in a photo. Null = no head found / not available (the oval is used). */
+/** Finds head + hair in a photo. Null = no head found / not available (a soft rounded edge is used). */
 export type Segment = (img: ImageBitmap) => Promise<HeadMask | null>;
 
 /** Runs the model in this browser (the PC app). Loaded on demand, so phones never fetch it. */
@@ -16,11 +16,12 @@ export const localSegment: Segment = async (img) => {
 const OUT = 512; // exported face size (square)
 const VIEW = 380; // editor canvas resolution (shown smaller on phones)
 
-type Mask = 'ai' | 'oval';
+/** 'ai': head + hair cutout. 'soft': fallback when no face was found (soft rounded edge, no choice shown). */
+type Mask = 'ai' | 'soft';
 interface Xf { x: number; y: number; scale: number; rot: number } // centre of the image in output px
 
 /**
- * Upload or camera → (AI cutout | oval) → drag/zoom to fit the guides → 512 px PNG.
+ * Upload or camera → AI cutout (head + hair) → drag/zoom to fit the guides → 512 px PNG.
  * Used by the console (webcam) and by phones (the phone's own camera via the file picker).
  */
 export function FaceEditor({
@@ -45,7 +46,9 @@ export function FaceEditor({
 }) {
   const [src, setSrc] = useState<ImageBitmap | null>(null);
   const [aiMask, setAiMask] = useState<HTMLCanvasElement | null>(null);
-  const [mask, setMask] = useState<Mask>('oval');
+  const [mask, setMask] = useState<Mask>('soft');
+  /** The cutout is running (on phones: a request to the PC); phones show a loading screen. */
+  const [cutting, setCutting] = useState(false);
   const [status, setStatus] = useState('');
   const [xf, setXf] = useState<Xf>({ x: OUT / 2, y: OUT / 2, scale: 1, rot: 0 });
   const live = mobile && liveCameraAvailable();
@@ -64,6 +67,7 @@ export function FaceEditor({
     const scale = (OUT * 1.3) / bmp.height;
     setXf({ x: OUT / 2, y: OUT / 2, scale, rot: 0 });
     setStatus('Finner hode og hår…');
+    setCutting(true);
     try {
       const m = await segment(bmp);
       if (m) {
@@ -78,13 +82,15 @@ export function FaceEditor({
         }
         setStatus('');
       } else {
-        setStatus('Fant ikke et ansikt automatisk – bruker oval. Du kan flytte og zoome selv.');
-        setMask('oval');
+        setStatus('Fant ikke ansiktet automatisk. Prøv gjerne et bilde der ansiktet synes godt, rett forfra.');
+        setMask('soft');
       }
     } catch (e) {
       console.warn(e);
-      setStatus('AI-utklipp feilet – bruker oval.');
-      setMask('oval');
+      setStatus('Klarte ikke å klippe ut ansiktet. Prøv gjerne et annet bilde.');
+      setMask('soft');
+    } finally {
+      setCutting(false);
     }
   };
 
@@ -167,10 +173,6 @@ export function FaceEditor({
     };
     line(FACE_GUIDES.eyes, 'Øyne');
     line(FACE_GUIDES.chin, 'Hake');
-    g.strokeStyle = '#ffd54f';
-    g.beginPath();
-    g.ellipse(VIEW / 2, VIEW * 0.6, VIEW * 0.3, VIEW * 0.36, 0, 0, Math.PI * 2);
-    g.stroke();
     g.setLineDash([]);
   }, [src, xf, mask, aiMask]);
 
@@ -225,6 +227,13 @@ export function FaceEditor({
     <div className={`modal-bg ${mobile ? 'mobile' : ''}`} onMouseDown={(e) => !mobile && e.target === e.currentTarget && onCancel()}>
       <div className="modal face-editor">
         <h2>Ansikt for {character.name || 'figuren'}</h2>
+        {mobile && cutting && (
+          <div className="cut-loading" role="status">
+            <div className="cut-spinner" />
+            <b>Klipper ut ansiktet…</b>
+            <span>Det tar noen sekunder</span>
+          </div>
+        )}
         {camera && live ? (
           <LiveCamera
             onShot={(bmp) => {
@@ -289,14 +298,6 @@ export function FaceEditor({
                   <div className="field">
                     <b>Rotasjon</b>
                     <input type="range" min={-30} max={30} value={xf.rot} onChange={(e) => setXf((v) => ({ ...v, rot: Number(e.target.value) }))} />
-                  </div>
-                  <div className="field">
-                    <b>Utklipp</b>
-                    <div className="chips">
-                      <button className={mask === 'ai' ? 'on' : ''} disabled={!aiMask} onClick={() => setMask('ai')}
-                        title={aiMask ? '' : 'AI-utklipp er ikke tilgjengelig'}>✨ Automatisk (hode + hår)</button>
-                      <button className={mask === 'oval' ? 'on' : ''} onClick={() => setMask('oval')}>⬭ Oval</button>
-                    </div>
                   </div>
                   {preview && (
                     <div className="face-preview">

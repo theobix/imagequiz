@@ -113,21 +113,50 @@ export function LiveCamera({ onShot, onCancel }: { onShot: (b: ImageBitmap) => v
       <video ref={video} className={mirrored ? 'mirror' : ''} autoPlay playsInline muted />
       <div className="live-guides">
         <div className="live-box" ref={box}>
-          <i className="live-oval" />
           <i className="live-line" style={{ top: `${FACE_GUIDES.eyes * 100}%` }}><span>Øyne</span></i>
           <i className="live-line" style={{ top: `${FACE_GUIDES.chin * 100}%` }}><span>Hake</span></i>
         </div>
         <p className="live-tip">{err || 'Øynene på den øverste linjen, haken på den nederste'}</p>
       </div>
-      <button className="live-close" onClick={onCancel} aria-label="Lukk">✕</button>
+      <button className="live-close" onClick={onCancel} aria-label="Lukk"><CloseIcon /></button>
       <div className="live-bar">
         <button className="live-side" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} disabled={!canFlip || busy}
-          aria-label="Bytt kamera">🔄</button>
+          aria-label="Bytt kamera"><FlipIcon /></button>
         <button className="live-shutter" onClick={shoot} disabled={!!err || busy} aria-label="Ta bilde" />
         <button className={`live-side ${flash ? 'on' : ''}`} onClick={() => setFlash((f) => !f)} disabled={busy}
-          aria-label={flash ? 'Blits av' : 'Blits på'}>⚡<small>{flash ? 'På' : 'Av'}</small></button>
+          aria-label={flash ? 'Blits av' : 'Blits på'}><FlashIcon on={flash} /></button>
       </div>
       {white && <div className="live-white" />}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- icons (24×24, currentColor)
+
+function FlashIcon({ on }: { on: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+      <path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+      {!on && <path d="M3.5 3.5l17 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />}
+    </svg>
+  );
+}
+
+function FlipIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 8.5V7a2 2 0 0 1 2-2h2l1.5-2h5L16 5h2a2 2 0 0 1 2 2v1.5" />
+      <path d="M20 15.5V17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.5" />
+      <path d="M16.5 10.5a5 5 0 0 0-8.6-1.4M7.5 13.5a5 5 0 0 0 8.6 1.4" />
+      <path d="M8 6.8v2.5h2.5M16 17.2v-2.5h-2.5" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M6 6l12 12M18 6 6 18" />
+    </svg>
   );
 }

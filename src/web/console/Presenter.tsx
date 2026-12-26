@@ -187,6 +187,12 @@ export function Presenter({ onStop }: { onStop: () => void }) {
             <b>Mobiler blir med på</b>
             <div className="join-url">{state.joinUrl}</div>
             <small className="muted">Samme Wi-Fi som PC-en. Én mobil per spiller.</small>
+            {state.joinUrl.startsWith('https') && (
+              <p className="help">
+                Første gang viser mobilen «Tilkoblingen er ikke privat»: trykk <b>Avansert</b> → <b>Fortsett</b>.
+                Det er trygt – adressen er denne PC-en, som har sitt eget sertifikat.
+              </p>
+            )}
             <p className="help">Taster: → neste · ← forrige · F fasit · N neste bilde · R riktig · W feil</p>
           </div>
         </section>
