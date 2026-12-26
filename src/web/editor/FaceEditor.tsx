@@ -312,7 +312,7 @@ export function FaceEditor({
                         ? 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Knip og vri med to fingre for å zoome og rotere.'
                         : 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Scroll for å zoome.'}
                   </p>
-                  {preview && (
+                  {preview && !mobile && (
                     <div className="face-preview">
                       <Avatar look={{ ...character, face: preview }} crop="head" />
                       <Avatar look={{ ...character, face: preview }} />

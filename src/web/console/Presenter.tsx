@@ -167,7 +167,6 @@ export function Presenter({ onStop }: { onStop: () => void }) {
                   <button onClick={() => socket.emit('score:add', { characterId: c.id, delta: 1 })}>＋</button>
                   <div className="score-more">
                     {used && <button title="Gi ny sjanse" onClick={() => socket.emit('round:resetPlayer', { characterId: c.id })}>↺ Ny sjanse</button>}
-                    {taken && <button title="Frigjør karakteren så en annen mobil kan velge den" onClick={() => socket.emit('claim:release', { characterId: c.id })}>Frigjør</button>}
                     <button title="Test buzz-animasjonen" onClick={() => socket.emit('test:buzz', { characterId: c.id })}>Test</button>
                   </div>
                 </li>
