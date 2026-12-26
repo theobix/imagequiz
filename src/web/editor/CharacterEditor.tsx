@@ -101,7 +101,6 @@ export function ColorPicker({ c, onChange }: Pick) {
         {CHARACTER_COLORS.map((col) => (
           <button key={col} className={col === c.color ? 'on' : ''} style={{ background: col }} onClick={() => onChange({ color: col })} aria-label={col} />
         ))}
-        <input type="color" value={c.color} onChange={(e) => onChange({ color: e.target.value })} title="Egen farge" />
       </div>
     </div>
   );

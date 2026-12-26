@@ -151,3 +151,11 @@
 .ed .cut-spinner { width: 56px; height: 56px; border-radius: 50%; border: 5px solid #ffffff22; border-top-color: #ffb300;
   animation: cut-spin 0.9s linear infinite; margin-bottom: 8px; }
 @keyframes cut-spin { to { transform: rotate(360deg); } }
+
+/* Phones: keep the character in view while scrolling through outfits, headwear and items. */
+.ed .wiz-top { height: 60px; box-sizing: border-box; }
+.ed.mobile .char-stage { position: sticky; z-index: 1; padding: 8px; gap: 4px; box-shadow: 0 0 0 8px #14161f, 0 14px 14px -6px #000a; }
+.ed.mobile .char-editor > .char-stage { top: -16px; } /* the modal's top padding */
+.ed.wizard .char-stage { top: 60px; } /* under the step bar */
+.ed.mobile .stage-avatar, .ed .wiz-look .wiz-avatar { height: 26vh; }
+.ed.mobile .char-stage > button.ghost { position: absolute; right: 6px; bottom: 6px; padding: 6px 10px; font-size: 0.85rem; background: #0007; }
