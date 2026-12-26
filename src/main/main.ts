@@ -338,7 +338,7 @@ function registerIpc() {
 
 app.whenReady().then(async () => {
   storage.setDataDir(app.getPath('userData'));
-  server = await startServer();
+  server = await startServer(app.getPath('userData'));
 
   // Webcam for taking face photos in the console.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));

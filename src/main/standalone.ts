@@ -1,12 +1,14 @@
 // Runs only the game server (no Electron windows), for testing:
-//   GAME_PORT=3100 GAME_DIR=<game folder> [GAME_PRESENT=1] node dist-main/main/standalone.js
+//   GAME_PORT=3100 GAME_DIR=<game folder> [GAME_PRESENT=1] [GAME_CERT_DIR=<dir>] node dist-main/main/standalone.js
 // With GAME_PRESENT=1 it starts presenting <GAME_DIR>/game.json right away.
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { startServer } from './server';
 import { normalizeGame } from '../shared/game';
 
-void startServer().then((server) => {
+// Certificate for phones (https): GAME_CERT_DIR, or a folder in the temp directory.
+void startServer(process.env.GAME_CERT_DIR || path.join(os.tmpdir(), 'bildequiz-cert')).then((server) => {
   const dir = process.env.GAME_DIR;
   if (!dir) return;
   server.setGameDir(dir);

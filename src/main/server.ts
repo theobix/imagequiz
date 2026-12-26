@@ -1,6 +1,8 @@
 import express from 'express';
 import fs from 'fs';
 import http from 'http';
+import https from 'https';
+import net from 'net';
 import os from 'os';
 import path from 'path';
 import { Server, Socket } from 'socket.io';
@@ -8,6 +10,7 @@ import type { Character, GameFile } from '../shared/game';
 import { MAX_CHARACTERS, sanitizeCharacter, uid } from '../shared/game';
 import { BODIES, HEADWEAR, ITEMS } from '../shared/avatar-parts';
 import { CharacterSaveResult, ClientToServer, PORT, PublicGame, ServerToClient, SessionState, Slide } from '../shared/protocol';
+import { loadTls } from './tls';
 
 const ROOT = path.join(__dirname, '..', '..');
 const STATIC_DIR = path.join(ROOT, 'dist-web');
@@ -55,7 +58,19 @@ export interface GameServer {
 /** Image data URL in → { mask PNG data URL (same size), box } or null if no head was found. */
 export type Segmenter = (dataUrl: string) => Promise<{ mask: string; box: { top: number; bottom: number; cx: number } } | null>;
 
-export function startServer(port = Number(process.env.GAME_PORT) || PORT): Promise<GameServer> {
+/** Requests from this PC itself (console, presentation, hidden cutout window). */
+function fromThisPc(addr: string | undefined): boolean {
+  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+}
+
+/**
+ * Starts the game server. Phones use HTTPS (with a self-signed certificate kept in `certDir`),
+ * because browsers only give a page the camera on a secure page. One port serves both:
+ * encrypted connections go to HTTPS; plain http from this PC is served as-is (localhost already
+ * counts as secure), and plain http from a phone is redirected to https.
+ */
+export async function startServer(certDir: string, port = Number(process.env.GAME_PORT) || PORT): Promise<GameServer> {
+  const tls = await loadTls(certDir);
   const app = express();
   let mediaStatic: express.Handler | null = null;
   let gameDir: string | null = null;
@@ -70,8 +85,23 @@ export function startServer(port = Number(process.env.GAME_PORT) || PORT): Promi
       },
     }),
   );
-  const server = http.createServer(app);
-  const io = new Server<ClientToServer, ServerToClient>(server);
+  // Socket.IO and the pages live on `main`; the plain-http side hands requests to it (or redirects).
+  const main = tls ? https.createServer({ key: tls.key, cert: tls.cert }, app) : http.createServer(app);
+  const plain = tls
+    ? http.createServer((req, res) => {
+        if (fromThisPc(req.socket.remoteAddress)) {
+          main.emit('request', req, res);
+        } else {
+          res.writeHead(301, { Location: `https://${req.headers.host ?? `${getLanIp()}:${port}`}${req.url ?? '/'}` });
+          res.end();
+        }
+      })
+    : null;
+  plain?.on('upgrade', (req, sock, head) => {
+    if (fromThisPc(req.socket.remoteAddress)) main.emit('upgrade', req, sock, head);
+    else sock.destroy();
+  });
+  const io = new Server<ClientToServer, ServerToClient>(main);
 
   const state: SessionState = {
     presenting: false,
@@ -92,7 +122,7 @@ export function startServer(port = Number(process.env.GAME_PORT) || PORT): Promi
     fastForward: false,
     showQr: false,
     showScores: true,
-    joinUrl: `http://${getLanIp()}:${port}/`,
+    joinUrl: `${tls ? 'https' : 'http'}://${getLanIp()}:${port}/`,
   };
 
   /** characterId -> clientId of the phone holding it */
@@ -602,8 +632,21 @@ export function startServer(port = Number(process.env.GAME_PORT) || PORT): Promi
     },
   };
 
+  // One port: look at the first byte of each connection. 0x16 starts a TLS handshake.
+  const front = plain
+    ? net.createServer((sock) => {
+        sock.once('data', (buf) => {
+          sock.pause();
+          sock.unshift(buf);
+          (buf[0] === 0x16 ? main : plain).emit('connection', sock);
+          process.nextTick(() => sock.resume());
+        });
+        sock.on('error', () => sock.destroy());
+      })
+    : main;
+
   return new Promise((resolve) => {
-    server.listen(port, '0.0.0.0', () => {
+    front.listen(port, '0.0.0.0', () => {
       console.log(`Game server running. Phones join at ${state.joinUrl}`);
       resolve(api);
     });
