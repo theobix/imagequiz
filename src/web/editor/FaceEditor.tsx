@@ -49,6 +49,8 @@ export function FaceEditor({
   const [mask, setMask] = useState<Mask>('soft');
   /** The cutout is running (on phones: a request to the PC); phones show a loading screen. */
   const [cutting, setCutting] = useState(false);
+  /** Eyes and chin were lined up automatically. */
+  const [aligned, setAligned] = useState(false);
   const [status, setStatus] = useState('');
   const [xf, setXf] = useState<Xf>({ x: OUT / 2, y: OUT / 2, scale: 1, rot: 0 });
   const live = mobile && liveCameraAvailable();
@@ -58,11 +60,12 @@ export function FaceEditor({
   const view = useRef<HTMLCanvasElement>(null);
   /** Active pointers (one = drag, two = pinch zoom). */
   const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const gesture = useRef<{ xf: Xf; cx: number; cy: number; dist: number } | null>(null);
+  const gesture = useRef<{ xf: Xf; cx: number; cy: number; dist: number; angle: number } | null>(null);
 
   const load = async (bmp: ImageBitmap) => {
     setSrc(bmp);
     setAiMask(null);
+    setAligned(false);
     // Default fit: image height ≈ 1.3 × the output, centred.
     const scale = (OUT * 1.3) / bmp.height;
     setXf({ x: OUT / 2, y: OUT / 2, scale, rot: 0 });
@@ -73,10 +76,25 @@ export function FaceEditor({
       if (m) {
         setAiMask(m.mask);
         setMask('ai');
-        // Auto-place: top of the hair near the top, chin on the chin line.
+        const f = m.face;
         const { top, bottom, cx } = m.box;
         const h = bottom - top;
-        if (h > 10) {
+        if (f) {
+          // Line up from the face points: eyes level and on the eye line, chin on the chin line.
+          const mid = { x: (f.leftEye.x + f.rightEye.x) / 2, y: (f.leftEye.y + f.rightEye.y) / 2 };
+          const tilt = Math.atan2(f.rightEye.y - f.leftEye.y, f.rightEye.x - f.leftEye.x);
+          const len = Math.hypot(f.chin.x - mid.x, f.chin.y - mid.y);
+          const s = (OUT * (FACE_GUIDES.chin - FACE_GUIDES.eyes)) / Math.max(1, len);
+          const rot = -tilt;
+          // Where the eye midpoint ends up with only rotation + scale around the image centre.
+          const dx = (mid.x - bmp.width / 2) * s;
+          const dy = (mid.y - bmp.height / 2) * s;
+          const rx = dx * Math.cos(rot) - dy * Math.sin(rot);
+          const ry = dx * Math.sin(rot) + dy * Math.cos(rot);
+          setXf({ scale: s, rot: (rot * 180) / Math.PI, x: OUT / 2 - rx, y: OUT * FACE_GUIDES.eyes - ry });
+          setAligned(true);
+        } else if (h > 10) {
+          // No face points: top of the hair near the top, chin on the chin line.
           const s = (OUT * (FACE_GUIDES.chin - 0.05)) / h;
           setXf({ scale: s, rot: 0, x: OUT / 2 - (cx - bmp.width / 2) * s, y: OUT * FACE_GUIDES.chin - (bottom - bmp.height / 2) * s });
         }
@@ -199,7 +217,8 @@ export function FaceEditor({
     const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
     const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
     const dist = pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
-    gesture.current = { xf, cx, cy, dist };
+    const angle = pts.length > 1 ? Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) : 0;
+    gesture.current = { xf, cx, cy, dist, angle };
   };
   const onPointerDown = (e: React.PointerEvent) => {
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
@@ -215,7 +234,8 @@ export function FaceEditor({
     const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
     const k = toOut();
     const zoom = pts.length > 1 && g.dist > 0 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) / g.dist : 1;
-    setXf({ ...g.xf, x: g.xf.x + (cx - g.cx) * k, y: g.xf.y + (cy - g.cy) * k, scale: g.xf.scale * zoom });
+    const turn = pts.length > 1 ? ((Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x) - g.angle) * 180) / Math.PI : 0;
+    setXf({ ...g.xf, x: g.xf.x + (cx - g.cx) * k, y: g.xf.y + (cy - g.cy) * k, scale: g.xf.scale * zoom, rot: g.xf.rot + turn });
   };
   const onPointerUp = (e: React.PointerEvent) => {
     pointers.current.delete(e.pointerId);
@@ -286,19 +306,12 @@ export function FaceEditor({
               {src && (
                 <>
                   <p className="help">
-                    {mobile
-                      ? 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Knip med to fingre eller bruk glideren for å zoome.'
-                      : 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Scroll eller bruk glideren for å zoome.'}
+                    {aligned
+                      ? `Øynene og haken er plassert automatisk. Ser det rart ut, kan du dra bildet${mobile ? ' eller knipe med to fingre' : ' eller scrolle'} for å justere.`
+                      : mobile
+                        ? 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Knip og vri med to fingre for å zoome og rotere.'
+                        : 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Scroll for å zoome.'}
                   </p>
-                  <div className="field">
-                    <b>Zoom</b>
-                    <input type="range" min={-2} max={2} step={0.01} value={Math.log2(xf.scale * (src.height / OUT))}
-                      onChange={(e) => setXf((v) => ({ ...v, scale: (2 ** Number(e.target.value) * OUT) / src.height }))} />
-                  </div>
-                  <div className="field">
-                    <b>Rotasjon</b>
-                    <input type="range" min={-30} max={30} value={xf.rot} onChange={(e) => setXf((v) => ({ ...v, rot: Number(e.target.value) }))} />
-                  </div>
                   {preview && (
                     <div className="face-preview">
                       <Avatar look={{ ...character, face: preview }} crop="head" />

@@ -5,13 +5,23 @@
 // We keep hair + face skin, plus ears (body skin) and glasses/headphones (other) only
 // at the height of the head, so the neck, shoulders and clothes are cut away.
 
-import { FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
+import { FaceLandmarker, FilesetResolver, ImageSegmenter } from '@mediapipe/tasks-vision';
+
+type Pt = { x: number; y: number };
+/** Eye centres (pupils) and the bottom of the chin, in source pixels. */
+export interface FacePoints {
+  leftEye: Pt;
+  rightEye: Pt;
+  chin: Pt;
+}
 
 export interface HeadMask {
   /** Alpha mask with the same size as the source image (opaque = keep). */
   mask: HTMLCanvasElement;
   /** Bounding box of the kept area in source pixels. */
   box: { top: number; bottom: number; cx: number };
+  /** Where the eyes and chin are, when the face could be found (used to line it up automatically). */
+  face?: FacePoints | null;
 }
 
 const MODEL = '/models/selfie_multiclass_256x256.tflite';
@@ -41,6 +51,48 @@ export async function segmenterAvailable(): Promise<boolean> {
   return (await getSegmenter()) !== null;
 }
 
+const LANDMARKS = '/models/face_landmarker.task';
+let landmarker: Promise<FaceLandmarker | null> | null = null;
+
+function getLandmarker(): Promise<FaceLandmarker | null> {
+  landmarker ??= (async () => {
+    try {
+      const ok = await fetch(LANDMARKS, { method: 'HEAD' }).then((r) => r.ok, () => false);
+      if (!ok) return null;
+      const fileset = await FilesetResolver.forVisionTasks('/mediapipe');
+      return await FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: LANDMARKS, delegate: 'CPU' },
+        runningMode: 'IMAGE',
+        numFaces: 1,
+      });
+    } catch (e) {
+      console.warn('Kunne ikke starte ansiktspunkter', e);
+      return null;
+    }
+  })();
+  return landmarker;
+}
+
+/** Finds the eyes and chin (MediaPipe face mesh: 468/473 = pupils, 152 = chin). */
+export async function findFacePoints(img: CanvasImageSource & { width: number; height: number }): Promise<FacePoints | null> {
+  const lm = await getLandmarker();
+  if (!lm) return null;
+  try {
+    const res = lm.detect(img as HTMLCanvasElement);
+    const pts = res.faceLandmarks?.[0];
+    if (!pts || pts.length < 474) return null;
+    const at = (i: number) => ({ x: pts[i].x * img.width, y: pts[i].y * img.height });
+    const a = at(468);
+    const b = at(473);
+    // "left" = left in the picture.
+    const [leftEye, rightEye] = a.x <= b.x ? [a, b] : [b, a];
+    return { leftEye, rightEye, chin: at(152) };
+  } catch (e) {
+    console.warn('Ansiktspunkter feilet', e);
+    return null;
+  }
+}
+
 export async function segmentHead(img: ImageBitmap): Promise<HeadMask | null> {
   const seg = await getSegmenter();
   if (!seg) return null;
@@ -53,6 +105,9 @@ export async function segmentHead(img: ImageBitmap): Promise<HeadMask | null> {
   small.height = h;
   small.getContext('2d')!.drawImage(img, 0, 0, w, h);
 
+  const pts = await findFacePoints(small);
+  const up = (p: Pt) => ({ x: p.x / k, y: p.y / k });
+  const facePts = pts && { leftEye: up(pts.leftEye), rightEye: up(pts.rightEye), chin: up(pts.chin) };
   const res = seg.segment(small);
   try {
     const masks = res.confidenceMasks;
@@ -168,8 +223,14 @@ export async function segmentHead(img: ImageBitmap): Promise<HeadMask | null> {
     mg.drawImage(out, 0, 0, img.width, img.height);
     const sy = img.height / mh;
     const sx = img.width / mw;
-    return { mask, box: { top: kTop * sy, bottom: kBottom * sy, cx: (cnt ? sumX / cnt : mw / 2) * sx } };
+    return { mask, box: { top: kTop * sy, bottom: kBottom * sy, cx: (cnt ? sumX / cnt : mw / 2) * sx }, face: facePts };
   } finally {
     res.close();
   }
+}
+
+/** Load both models ahead of time, so the first photo doesn't wait for them. */
+export function warmUp(): void {
+  void getSegmenter();
+  void getLandmarker();
 }

@@ -190,7 +190,7 @@ async function segmentOnPc(img: ImageBitmap): Promise<HeadMask | null> {
     body: JSON.stringify({ clientId: clientId(), dataUrl: c.toDataURL('image/jpeg', 0.9) }),
   });
   if (!r.ok) return null;
-  const { result } = (await r.json()) as { result: { mask: string; box: HeadMask['box'] } | null };
+  const { result } = (await r.json()) as { result: { mask: string; box: HeadMask['box']; face?: HeadMask['face'] } | null };
   if (!result) return null;
   const maskImg = new Image();
   maskImg.src = result.mask;
@@ -202,7 +202,13 @@ async function segmentOnPc(img: ImageBitmap): Promise<HeadMask | null> {
   mg.imageSmoothingQuality = 'high';
   mg.drawImage(maskImg, 0, 0, img.width, img.height);
   const s = img.width / w;
-  return { mask, box: { top: result.box.top * s, bottom: result.box.bottom * s, cx: result.box.cx * s } };
+  const up = (p: { x: number; y: number }) => ({ x: p.x * s, y: p.y * s });
+  const f = result.face;
+  return {
+    mask,
+    box: { top: result.box.top * s, bottom: result.box.bottom * s, cx: result.box.cx * s },
+    face: f ? { leftEye: up(f.leftEye), rightEye: up(f.rightEye), chin: up(f.chin) } : null,
+  };
 }
 
 /** Creates (no id) or updates this phone's character. Resolves to an error message, or null. */
