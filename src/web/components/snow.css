@@ -1,0 +1,9 @@
+.snow { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 0; }
+.snow span {
+  position: absolute; top: -20px; border-radius: 50%;
+  background: radial-gradient(circle, #fff 40%, #fff0 70%);
+  animation-name: snowfall; animation-timing-function: linear; animation-iteration-count: infinite;
+}
+@keyframes snowfall {
+  to { transform: translate(var(--drift), 110vh); }
+}

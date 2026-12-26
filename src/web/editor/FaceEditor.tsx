@@ -1,0 +1,361 @@
+import { useEffect, useRef, useState } from 'react';
+import type { Character } from '../../shared/game';
+import { Avatar, FACE_GUIDES } from '../components/Avatar';
+import type { HeadMask } from './segment';
+
+/** Finds head + hair in a photo. Null = no head found / not available (the oval is used). */
+export type Segment = (img: ImageBitmap) => Promise<HeadMask | null>;
+
+/** Runs the model in this browser (the PC app). Loaded on demand, so phones never fetch it. */
+export const localSegment: Segment = async (img) => {
+  const m = await import('./segment');
+  return (await m.segmenterAvailable()) ? m.segmentHead(img) : null;
+};
+
+const OUT = 512; // exported face size (square)
+const VIEW = 380; // editor canvas resolution (shown smaller on phones)
+
+type Mask = 'ai' | 'oval';
+interface Xf { x: number; y: number; scale: number; rot: number } // centre of the image in output px
+
+/**
+ * Upload or camera → (AI cutout | oval) → drag/zoom to fit the guides → 512 px PNG.
+ * Used by the console (webcam) and by phones (the phone's own camera via the file picker).
+ */
+export function FaceEditor({
+  character,
+  saveFace,
+  onSave,
+  onCancel,
+  mobile = false,
+  segment = localSegment,
+}: {
+  character: Omit<Character, 'id'>;
+  /** Stores the PNG and returns its path in the game folder (null on failure). */
+  saveFace: (pngDataUrl: string) => Promise<string | null>;
+  onSave: (rel: string) => void;
+  onCancel: () => void;
+  mobile?: boolean;
+  /** How to cut out the head (phones ask the PC). */
+  segment?: Segment;
+}) {
+  const [src, setSrc] = useState<ImageBitmap | null>(null);
+  const [aiMask, setAiMask] = useState<HTMLCanvasElement | null>(null);
+  const [mask, setMask] = useState<Mask>('oval');
+  const [status, setStatus] = useState('');
+  const [xf, setXf] = useState<Xf>({ x: OUT / 2, y: OUT / 2, scale: 1, rot: 0 });
+  const [camera, setCamera] = useState(false);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const view = useRef<HTMLCanvasElement>(null);
+  /** Active pointers (one = drag, two = pinch zoom). */
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{ xf: Xf; cx: number; cy: number; dist: number } | null>(null);
+
+  const load = async (bmp: ImageBitmap) => {
+    setSrc(bmp);
+    setAiMask(null);
+    // Default fit: image height ≈ 1.3 × the output, centred.
+    const scale = (OUT * 1.3) / bmp.height;
+    setXf({ x: OUT / 2, y: OUT / 2, scale, rot: 0 });
+    setStatus('Finner hode og hår…');
+    try {
+      const m = await segment(bmp);
+      if (m) {
+        setAiMask(m.mask);
+        setMask('ai');
+        // Auto-place: top of the hair near the top, chin on the chin line.
+        const { top, bottom, cx } = m.box;
+        const h = bottom - top;
+        if (h > 10) {
+          const s = (OUT * (FACE_GUIDES.chin - 0.05)) / h;
+          setXf({ scale: s, rot: 0, x: OUT / 2 - (cx - bmp.width / 2) * s, y: OUT * FACE_GUIDES.chin - (bottom - bmp.height / 2) * s });
+        }
+        setStatus('');
+      } else {
+        setStatus('Fant ikke et ansikt automatisk – bruker oval. Du kan flytte og zoome selv.');
+        setMask('oval');
+      }
+    } catch (e) {
+      console.warn(e);
+      setStatus('AI-utklipp feilet – bruker oval.');
+      setMask('oval');
+    }
+  };
+
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      // Decode straight to a modest size: a phone photo is 12+ megapixels, and the cutout,
+      // preview and export never need more than this (the output face is 512 px).
+      await load(await createImageBitmap(f, { imageOrientation: 'from-image', resizeWidth: 1280, resizeQuality: 'high' }));
+    } catch {
+      setStatus('Kunne ikke lese bildet.');
+    }
+  };
+
+  /** Draw the cut-out face into an OUT×OUT canvas. */
+  const compose = (target: HTMLCanvasElement) => {
+    target.width = OUT;
+    target.height = OUT;
+    const g = target.getContext('2d')!;
+    g.clearRect(0, 0, OUT, OUT);
+    if (!src) return;
+    const place = (img: CanvasImageSource) => {
+      g.save();
+      g.translate(xf.x, xf.y);
+      g.rotate((xf.rot * Math.PI) / 180);
+      g.scale(xf.scale, xf.scale);
+      g.drawImage(img, -src.width / 2, -src.height / 2, src.width, src.height);
+      g.restore();
+    };
+    place(src);
+    g.globalCompositeOperation = 'destination-in';
+    if (mask === 'ai' && aiMask) {
+      place(aiMask);
+    } else {
+      g.filter = 'blur(6px)';
+      g.fillStyle = '#000';
+      g.beginPath();
+      g.ellipse(OUT / 2, OUT * 0.54, OUT * 0.36, OUT * 0.44, 0, 0, Math.PI * 2);
+      g.fill();
+      g.filter = 'none';
+    }
+    g.globalCompositeOperation = 'source-over';
+  };
+
+  // Redraw the editor view: dimmed full photo, the cut-out on top, and guides.
+  useEffect(() => {
+    const c = view.current;
+    if (!c) return;
+    c.width = VIEW;
+    c.height = VIEW;
+    const g = c.getContext('2d')!;
+    const k = VIEW / OUT;
+    g.clearRect(0, 0, VIEW, VIEW);
+    if (src) {
+      g.save();
+      g.scale(k, k);
+      g.globalAlpha = 0.25;
+      g.translate(xf.x, xf.y);
+      g.rotate((xf.rot * Math.PI) / 180);
+      g.scale(xf.scale, xf.scale);
+      g.drawImage(src, -src.width / 2, -src.height / 2);
+      g.restore();
+      const cut = document.createElement('canvas');
+      compose(cut);
+      g.drawImage(cut, 0, 0, VIEW, VIEW);
+      setPreview(cut.toDataURL('image/png'));
+    }
+    // Guides
+    g.setLineDash([6, 6]);
+    g.lineWidth = 2;
+    g.strokeStyle = '#4dd0e1';
+    const line = (f: number, label: string) => {
+      g.beginPath();
+      g.moveTo(0, f * VIEW);
+      g.lineTo(VIEW, f * VIEW);
+      g.stroke();
+      g.fillStyle = '#4dd0e1';
+      g.font = 'bold 12px Segoe UI, sans-serif';
+      g.fillText(label, 6, f * VIEW - 5);
+    };
+    line(FACE_GUIDES.eyes, 'Øyne');
+    line(FACE_GUIDES.chin, 'Hake');
+    g.strokeStyle = '#ffd54f';
+    g.beginPath();
+    g.ellipse(VIEW / 2, VIEW * 0.6, VIEW * 0.3, VIEW * 0.36, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+  }, [src, xf, mask, aiMask]);
+
+  const save = async () => {
+    const c = document.createElement('canvas');
+    compose(c);
+    setSaving(true);
+    setStatus('Lagrer…');
+    try {
+      const rel = await saveFace(c.toDataURL('image/png'));
+      if (rel) onSave(rel);
+      else setStatus('Kunne ikke lagre bildet.');
+    } catch (e) {
+      setStatus(`Kunne ikke lagre bildet. ${(e as Error)?.message ?? ''}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Drag with one finger/mouse, pinch with two (positions in output px).
+  const toOut = () => OUT / (view.current?.getBoundingClientRect().width || VIEW);
+  const startGesture = () => {
+    const pts = [...pointers.current.values()];
+    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+    const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+    const dist = pts.length > 1 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+    gesture.current = { xf, cx, cy, dist };
+  };
+  const onPointerDown = (e: React.PointerEvent) => {
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    startGesture();
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!pointers.current.has(e.pointerId) || !gesture.current) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const g = gesture.current;
+    const pts = [...pointers.current.values()];
+    const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+    const cy = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+    const k = toOut();
+    const zoom = pts.length > 1 && g.dist > 0 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) / g.dist : 1;
+    setXf({ ...g.xf, x: g.xf.x + (cx - g.cx) * k, y: g.xf.y + (cy - g.cy) * k, scale: g.xf.scale * zoom });
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId);
+    if (pointers.current.size) startGesture();
+    else gesture.current = null;
+  };
+
+  return (
+    <div className={`modal-bg ${mobile ? 'mobile' : ''}`} onMouseDown={(e) => !mobile && e.target === e.currentTarget && onCancel()}>
+      <div className="modal face-editor">
+        <h2>Ansikt for {character.name || 'figuren'}</h2>
+        {camera ? (
+          <Webcam
+            onShot={(bmp) => {
+              setCamera(false);
+              void load(bmp);
+            }}
+            onCancel={() => setCamera(false)}
+          />
+        ) : (
+          <div className="face-body">
+            <div className="face-left">
+              <div className="face-stage">
+                <canvas
+                  ref={view}
+                  className="face-view"
+                  onPointerDown={onPointerDown}
+                  onPointerMove={onPointerMove}
+                  onPointerUp={onPointerUp}
+                  onPointerCancel={onPointerUp}
+                  onWheel={(e) => setXf((v) => ({ ...v, scale: v.scale * (e.deltaY < 0 ? 1.06 : 1 / 1.06) }))}
+                />
+                {!src && <div className="face-empty">Velg et bilde eller ta et med kameraet</div>}
+              </div>
+              <div className="row">
+                <label className="button primary">
+                  📁 Velg bilde
+                  <input type="file" accept="image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+                </label>
+                {mobile ? (
+                  // Phones open their own camera from the file picker (works without HTTPS).
+                  <label className="button">
+                    📷 Ta bilde
+                    <input type="file" accept="image/*" capture="user" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+                  </label>
+                ) : (
+                  <button onClick={() => setCamera(true)}>📷 Ta bilde</button>
+                )}
+              </div>
+            </div>
+            <div className="face-right">
+              {src && (
+                <>
+                  <p className="help">
+                    {mobile
+                      ? 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Knip med to fingre eller bruk glideren for å zoome.'
+                      : 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Scroll eller bruk glideren for å zoome.'}
+                  </p>
+                  <div className="field">
+                    <b>Zoom</b>
+                    <input type="range" min={-2} max={2} step={0.01} value={Math.log2(xf.scale * (src.height / OUT))}
+                      onChange={(e) => setXf((v) => ({ ...v, scale: (2 ** Number(e.target.value) * OUT) / src.height }))} />
+                  </div>
+                  <div className="field">
+                    <b>Rotasjon</b>
+                    <input type="range" min={-30} max={30} value={xf.rot} onChange={(e) => setXf((v) => ({ ...v, rot: Number(e.target.value) }))} />
+                  </div>
+                  <div className="field">
+                    <b>Utklipp</b>
+                    <div className="chips">
+                      <button className={mask === 'ai' ? 'on' : ''} disabled={!aiMask} onClick={() => setMask('ai')}
+                        title={aiMask ? '' : 'AI-utklipp er ikke tilgjengelig'}>✨ Automatisk (hode + hår)</button>
+                      <button className={mask === 'oval' ? 'on' : ''} onClick={() => setMask('oval')}>⬭ Oval</button>
+                    </div>
+                  </div>
+                  {preview && (
+                    <div className="face-preview">
+                      <Avatar look={{ ...character, face: preview }} crop="head" />
+                      <Avatar look={{ ...character, face: preview }} />
+                    </div>
+                  )}
+                </>
+              )}
+              {status && <p className="status">{status}</p>}
+            </div>
+          </div>
+        )}
+        <div className="row end">
+          <button onClick={onCancel}>Avbryt</button>
+          <button className="primary" disabled={!src || camera || saving} onClick={save}>Bruk ansiktet</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Webcam({ onShot, onCancel }: { onShot: (b: ImageBitmap) => void; onCancel: () => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [err, setErr] = useState('');
+  const [count, setCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setErr('Kameraet er ikke tilgjengelig her.');
+      return;
+    }
+    navigator.mediaDevices
+      .getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 960 } } })
+      .then((s) => {
+        stream = s;
+        if (video.current) video.current.srcObject = s;
+      })
+      .catch(() => setErr('Fant ikke noe kamera, eller tilgang ble nektet.'));
+    return () => stream?.getTracks().forEach((t) => t.stop());
+  }, []);
+
+  const shoot = () => {
+    // 3-2-1 countdown so the person can pose.
+    let n = 3;
+    setCount(n);
+    const t = setInterval(async () => {
+      n -= 1;
+      if (n > 0) return setCount(n);
+      clearInterval(t);
+      setCount(null);
+      const v = video.current!;
+      const c = document.createElement('canvas');
+      c.width = v.videoWidth;
+      c.height = v.videoHeight;
+      const g = c.getContext('2d')!;
+      // Mirror like the preview, so it looks the way people saw themselves.
+      g.translate(c.width, 0);
+      g.scale(-1, 1);
+      g.drawImage(v, 0, 0);
+      onShot(await createImageBitmap(c));
+    }, 800);
+  };
+
+  return (
+    <div className="webcam">
+      {err ? <p className="status">{err}</p> : <video ref={video} autoPlay playsInline muted />}
+      {count !== null && <div className="webcam-count">{count}</div>}
+      <div className="row">
+        <button onClick={onCancel}>Tilbake</button>
+        <button className="primary" disabled={!!err || count !== null} onClick={shoot}>📸 Ta bilde</button>
+      </div>
+    </div>
+  );
+}

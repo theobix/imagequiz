@@ -1,0 +1,17 @@
+// Runs only the game server (no Electron windows), for testing:
+//   GAME_PORT=3100 GAME_DIR=<game folder> [GAME_PRESENT=1] node dist-main/main/standalone.js
+// With GAME_PRESENT=1 it starts presenting <GAME_DIR>/game.json right away.
+import fs from 'fs';
+import path from 'path';
+import { startServer } from './server';
+import { normalizeGame } from '../shared/game';
+
+void startServer().then((server) => {
+  const dir = process.env.GAME_DIR;
+  if (!dir) return;
+  server.setGameDir(dir);
+  if (process.env.GAME_PRESENT) {
+    const game = normalizeGame(JSON.parse(fs.readFileSync(path.join(dir, 'game.json'), 'utf8')));
+    server.startPresentation(game);
+  }
+});

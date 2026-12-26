@@ -1,0 +1,44 @@
+.avatar { overflow: visible; }
+.avatar g { transform-box: view-box; }
+.avatar .body { transform-origin: 100px 345px; }
+.avatar .head { transform-origin: 100px 165px; }
+.avatar .arm-l { transform-origin: 62px 172px; }
+.avatar .fore-l { transform-origin: 56px 212px; }
+.avatar .arm-r { transform-origin: 138px 172px; }
+.avatar .fore-r { transform-origin: 144px 212px; }
+.avatar .held { transform-origin: 146px 256px; }
+.avatar .leg-l { transform-origin: 82px 245px; }
+.avatar .leg-r { transform-origin: 118px 245px; }
+
+/* ---------- idle: gentle bobbing ---------- */
+.pose-idle .body { animation: idleBob 2s ease-in-out infinite; }
+.pose-idle .head { animation: idleHead 3s ease-in-out infinite; }
+.pose-idle .arm-l { animation: idleArmL 2s ease-in-out infinite; }
+.pose-idle .arm-r { animation: idleArmR 2s ease-in-out infinite; }
+@keyframes idleBob { 50% { transform: translateY(-4px); } }
+@keyframes idleHead { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes idleArmL { 0%, 100% { transform: rotate(4deg); } 50% { transform: rotate(12deg); } }
+@keyframes idleArmR { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(-12deg); } }
+
+/* ---------- celebrate: jumping, waving, kicking ---------- */
+.pose-celebrate .body { animation: jump 0.5s ease-in-out infinite; }
+.pose-celebrate .head { animation: headBang 0.5s ease-in-out infinite; }
+.pose-celebrate .arm-l { animation: waveArm 0.25s ease-in-out infinite alternate; }
+.pose-celebrate .fore-l { animation: waveFore 0.25s ease-in-out infinite alternate; }
+.pose-celebrate .arm-r { animation: raiseArm 0.5s ease-in-out infinite alternate; }
+.pose-celebrate .held { animation: holdUp 0.5s ease-in-out infinite alternate; }
+.pose-celebrate .leg-l { animation: kickL 0.5s ease-in-out infinite; }
+.pose-celebrate .leg-r { animation: kickR 0.5s ease-in-out infinite; }
+
+@keyframes jump {
+  0%, 100% { transform: translateY(0) scale(1.04, 0.96); }
+  45% { transform: translateY(-38px) scale(0.97, 1.03); }
+}
+@keyframes headBang { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
+@keyframes waveArm { from { transform: rotate(135deg); } to { transform: rotate(170deg); } }
+@keyframes waveFore { from { transform: rotate(-25deg); } to { transform: rotate(30deg); } }
+/* Out to the side and up, so the held prop stays clear of the head. */
+@keyframes raiseArm { from { transform: rotate(-100deg); } to { transform: rotate(-128deg); } }
+@keyframes holdUp { from { transform: rotate(100deg); } to { transform: rotate(128deg); } }
+@keyframes kickL { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(28deg); } }
+@keyframes kickR { 0%, 100% { transform: rotate(0deg); } 45% { transform: rotate(-28deg); } }
