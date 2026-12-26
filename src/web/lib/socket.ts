@@ -22,6 +22,24 @@ export const socket: Socket<ServerToClient, ClientToServer> = io({
   auth: { clientId: clientId() },
 });
 
+// After the PC app restarts with a new version, an open page reconnects but keeps running the old
+// code. On each (re)connect, compare our script with the one the server serves now, and reload if
+// it changed. Not while a photo is being taken or adjusted, so nothing is lost; the next reconnect
+// checks again.
+const ownScripts = () =>
+  [...document.querySelectorAll<HTMLScriptElement>('script[type=module][src]')].map((s) => new URL(s.src, location.href).pathname);
+socket.on('connect', () => {
+  fetch(location.pathname, { cache: 'no-store' })
+    .then((r) => (r.ok ? r.text() : ''))
+    .then((html) => {
+      const served = [...html.matchAll(/<script[^>]*type="module"[^>]*src="([^"]+)"/g)].map((m) => new URL(m[1], location.href).pathname);
+      const mine = ownScripts();
+      const busy = document.querySelector('.face-editor, .live-cam');
+      if (served.length && mine.length && served.join() !== mine.join() && !busy) location.reload();
+    })
+    .catch(() => {});
+});
+
 // The server sends the state (and a phone's character) right after connecting, which can arrive
 // before React has mounted. Keep the latest copies here so nothing sent early is lost.
 let lastState: SessionState | null = null;
