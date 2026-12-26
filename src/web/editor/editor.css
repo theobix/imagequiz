@@ -117,3 +117,29 @@
 .ed .wiz-look { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 4px 14px 0; }
 .ed .wiz-look .wiz-avatar { height: 30vh; }
 .ed .wiz-look .char-footer { display: flex; flex-direction: column; gap: 8px; }
+
+/* ---------- live phone camera with face guides ---------- */
+.live-cam { position: fixed; inset: 0; z-index: 90; background: #000; overflow: hidden; touch-action: none; }
+.live-cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.live-cam video.mirror { transform: scaleX(-1); }
+.live-guides { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 120px; pointer-events: none; }
+/* Same frame as the face editor: eyes at 50 %, chin at 93 % of the square. */
+.live-box { position: relative; width: min(78vw, 52vh); aspect-ratio: 1; box-shadow: 0 0 0 100vmax #0007; border-radius: 12px; }
+.live-oval { position: absolute; left: 19%; right: 19%; top: 10%; bottom: 7%; border: 3px dashed #ffffffcc; border-radius: 50%; }
+.live-line { position: absolute; left: 6%; right: 6%; height: 0; border-top: 3px solid #4dd0e1; }
+.live-line span { position: absolute; left: 0; top: -1.5em; font: 700 0.85rem system-ui, sans-serif; color: #4dd0e1; text-shadow: 0 1px 3px #000; }
+.live-tip { margin: 18px 24px 0; text-align: center; color: #fff; font: 600 1rem system-ui, sans-serif; text-shadow: 0 1px 4px #000; }
+.ed .live-cam .live-close { position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; border-radius: 50%;
+  border: none; background: #0008; color: #fff; font-size: 1.3rem; display: grid; place-items: center; padding: 0; }
+.live-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 28px max(26px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; justify-content: space-between; background: linear-gradient(transparent, #000c); }
+.ed .live-cam .live-side { width: 58px; height: 58px; border-radius: 50%; border: none; background: #ffffff26; color: #fff; font-size: 1.5rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; line-height: 1; }
+.ed .live-cam .live-side small { font-size: 0.65rem; font-weight: 700; margin-top: 2px; }
+.ed .live-cam .live-side.on { background: #ffd54f; color: #1a1300; }
+.ed .live-cam .live-side:disabled { opacity: 0.35; }
+.ed .live-cam .live-shutter { width: 78px; height: 78px; border-radius: 50%; border: 5px solid #fff; background: #ffffffd9; padding: 0;
+  box-shadow: 0 0 0 3px #0005; }
+.ed .live-cam .live-shutter:active { transform: scale(0.92); background: #fff; }
+.ed .live-cam .live-shutter:disabled { opacity: 0.5; }
+.live-white { position: absolute; inset: 0; background: #fff; z-index: 3; }

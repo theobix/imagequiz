@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Character } from '../../shared/game';
 import { Avatar, FACE_GUIDES } from '../components/Avatar';
 import type { HeadMask } from './segment';
+import { LiveCamera, liveCameraAvailable } from './LiveCamera';
 
 /** Finds head + hair in a photo. Null = no head found / not available (the oval is used). */
 export type Segment = (img: ImageBitmap) => Promise<HeadMask | null>;
@@ -29,6 +30,7 @@ export function FaceEditor({
   onCancel,
   mobile = false,
   segment = localSegment,
+  initialCamera = false,
 }: {
   character: Omit<Character, 'id'>;
   /** Stores the PNG and returns its path in the game folder (null on failure). */
@@ -38,13 +40,16 @@ export function FaceEditor({
   mobile?: boolean;
   /** How to cut out the head (phones ask the PC). */
   segment?: Segment;
+  /** Open straight on the camera (phones, when the live camera works). */
+  initialCamera?: boolean;
 }) {
   const [src, setSrc] = useState<ImageBitmap | null>(null);
   const [aiMask, setAiMask] = useState<HTMLCanvasElement | null>(null);
   const [mask, setMask] = useState<Mask>('oval');
   const [status, setStatus] = useState('');
   const [xf, setXf] = useState<Xf>({ x: OUT / 2, y: OUT / 2, scale: 1, rot: 0 });
-  const [camera, setCamera] = useState(false);
+  const live = mobile && liveCameraAvailable();
+  const [camera, setCamera] = useState(initialCamera && live);
   const [preview, setPreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const view = useRef<HTMLCanvasElement>(null);
@@ -220,7 +225,16 @@ export function FaceEditor({
     <div className={`modal-bg ${mobile ? 'mobile' : ''}`} onMouseDown={(e) => !mobile && e.target === e.currentTarget && onCancel()}>
       <div className="modal face-editor">
         <h2>Ansikt for {character.name || 'figuren'}</h2>
-        {camera ? (
+        {camera && live ? (
+          <LiveCamera
+            onShot={(bmp) => {
+              setCamera(false);
+              void load(bmp);
+            }}
+            onCancel={() => setCamera(false)}
+          />
+        ) : null}
+        {camera && !live ? (
           <Webcam
             onShot={(bmp) => {
               setCamera(false);
@@ -248,8 +262,8 @@ export function FaceEditor({
                   📁 Velg bilde
                   <input type="file" accept="image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
                 </label>
-                {mobile ? (
-                  // Phones open their own camera from the file picker (works without HTTPS).
+                {mobile && !live ? (
+                  // No live camera here (not https): the phone's own camera app, via the file picker.
                   <label className="button">
                     📷 Ta bilde
                     <input type="file" accept="image/*" capture="user" hidden onChange={(e) => onFile(e.target.files?.[0])} />

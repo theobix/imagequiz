@@ -34,7 +34,7 @@ export function CharacterWizard({
 }) {
   const [c, setC] = useState<CharacterLook>(initial);
   const [step, setStep] = useState<Step>('name');
-  const [faceOpen, setFaceOpen] = useState(false);
+  const [faceOpen, setFaceOpen] = useState<false | 'camera' | 'pick'>(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
@@ -117,9 +117,10 @@ export function CharacterWizard({
           <div className="wiz-face" style={{ ['--c' as string]: c.color }}>
             <Avatar look={c} crop="head" className="wiz-head" />
           </div>
-          <button className="primary wiz-next" onClick={() => setFaceOpen(true)}>
-            📷 {c.face ? 'Ta nytt bilde' : 'Legg til bilde'}
+          <button className="primary wiz-next" onClick={() => setFaceOpen('camera')}>
+            📷 {c.face ? 'Ta nytt bilde' : 'Ta bilde'}
           </button>
+          <button className="wiz-next" onClick={() => setFaceOpen('pick')}>📁 Velg et bilde du har</button>
           {c.face ? (
             <>
               <button className="wiz-next" onClick={() => go('look')}>Neste ›</button>
@@ -153,6 +154,7 @@ export function CharacterWizard({
         <FaceEditor
           character={c}
           mobile
+          initialCamera={faceOpen === 'camera'}
           segment={segment}
           saveFace={saveFace}
           onCancel={() => setFaceOpen(false)}
