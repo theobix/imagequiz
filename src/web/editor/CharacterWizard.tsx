@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
-import { ColorPicker, LookPickers, type CharacterLook } from './CharacterEditor';
+import { ColorPicker, LookPickers, useStuck, type CharacterLook } from './CharacterEditor';
 import { FaceEditor, type Segment } from './FaceEditor';
 import './editor.css';
 
@@ -38,7 +38,9 @@ export function CharacterWizard({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
+  const [stageRef, stuck] = useStuck<HTMLDivElement>(step === 'look');
   const scroller = useRef<HTMLDivElement>(null);
+
   const change = (patch: Partial<CharacterLook>) => setC((x) => ({ ...x, ...patch }));
 
   const go = (s: Step) => {
@@ -135,7 +137,7 @@ export function CharacterWizard({
       {step === 'look' && (
         <div className="wiz-look">
           <h1>Kle på {c.name}</h1>
-          <div className="char-stage" style={{ ['--c' as string]: c.color }}>
+          <div className={`char-stage ${stuck ? 'stuck' : ''}`} ref={stageRef} style={{ ['--c' as string]: c.color }}>
             <Avatar look={c} pose={celebrate ? 'celebrate' : 'idle'} className="stage-avatar wiz-avatar" />
             <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? '⏸ Stå stille' : '🎉 Test feiring'}</button>
           </div>

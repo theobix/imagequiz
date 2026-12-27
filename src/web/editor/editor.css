@@ -159,3 +159,11 @@
 .ed.wizard .char-stage { top: 60px; } /* under the step bar */
 .ed.mobile .stage-avatar, .ed .wiz-look .wiz-avatar { height: 26vh; }
 .ed.mobile .char-stage > button.ghost { position: absolute; right: 6px; bottom: 6px; padding: 6px 10px; font-size: 0.85rem; background: #0007; }
+
+/* Pinned at the top: the character keeps its size, the box around it tightens to the character's
+   own width (the drawing is 280 × 430), so the choices beside and below it show. Only the width
+   changes, so the page below doesn't move. */
+.ed.mobile .char-stage { width: 100%; box-sizing: border-box; margin-inline: auto; transition: width 0.3s ease, box-shadow 0.3s ease; }
+.ed.mobile .char-stage.stuck { width: calc(26vh * 280 / 430 + 16px); box-shadow: 0 6px 16px -4px #000c; }
+.ed.mobile .char-stage > button.ghost { transition: opacity 0.2s; }
+.ed.mobile .char-stage.stuck > button.ghost { opacity: 0; pointer-events: none; }

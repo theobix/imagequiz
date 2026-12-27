@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Character } from '../../shared/game';
 import { CHARACTER_COLORS } from '../../shared/game';
 import { BODIES, HEADWEAR, ITEMS } from '../../shared/avatar-parts';
@@ -7,6 +7,31 @@ import { FaceEditor, type Segment } from './FaceEditor';
 import './editor.css';
 
 export type CharacterLook = Omit<Character, 'id'>;
+
+/**
+ * Phones: true while the character stage is stuck at the top of the scrolling page (CSS
+ * position: sticky), so it can shrink to a compact size.
+ */
+export function useStuck<T extends HTMLElement>(enabled: boolean) {
+  const ref = useRef<T>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) return;
+    let scroller: HTMLElement | null = el.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
+    if (!scroller) return;
+    const sc = scroller;
+    const check = () => {
+      const top = parseFloat(getComputedStyle(el).top) || 0;
+      setStuck(sc.scrollTop > 0 && el.getBoundingClientRect().top - sc.getBoundingClientRect().top <= top + 1);
+    };
+    check();
+    sc.addEventListener('scroll', check, { passive: true });
+    return () => sc.removeEventListener('scroll', check);
+  }, [enabled]);
+  return [ref, stuck] as const;
+}
 
 /**
  * The character editor: live avatar, name, colour, face photo, outfit, headwear and item.
@@ -38,12 +63,13 @@ export function CharacterEditor({
 }) {
   const [celebrate, setCelebrate] = useState(false);
   const [faceOpen, setFaceOpen] = useState(false);
+  const [stageRef, stuck] = useStuck<HTMLDivElement>(mobile);
 
   return (
     <div className={`modal-bg ed ${mobile ? 'mobile' : ''}`} onMouseDown={(e) => onBackdrop && e.target === e.currentTarget && onBackdrop()}>
       <div className="modal char-editor">
         {title && <h2 className="char-editor-title">{title}</h2>}
-        <div className="char-stage" style={{ ['--c' as string]: c.color }}>
+        <div className={`char-stage ${stuck ? 'stuck' : ''}`} ref={stageRef} style={{ ['--c' as string]: c.color }}>
           <Avatar look={c} pose={celebrate ? 'celebrate' : 'idle'} className="stage-avatar" />
           <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? '⏸ Stå stille' : '🎉 Test feiring'}</button>
         </div>
