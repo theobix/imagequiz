@@ -1,6 +1,6 @@
 {
   "name": "family-game-night",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Imagequiz: a family picture quiz where photos are revealed step by step and phones are the buzzers.",
   "main": "dist-main/main/main.js",
   "scripts": {

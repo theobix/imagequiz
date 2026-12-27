@@ -40,8 +40,11 @@ const displaySwitch = () => path.join(process.env.SystemRoot ?? 'C:\\Windows', '
 let extendedByUs = false;
 /** Extend found no second screen: don't wait for it again until a screen is plugged in or out. */
 let noSecondScreen = false;
-screen.on('display-added', () => (noSecondScreen = false));
-screen.on('display-removed', () => (noSecondScreen = false));
+/** Called once the app is ready (Electron's screen module can't be used before that). */
+function watchDisplays() {
+  screen.on('display-added', () => (noSecondScreen = false));
+  screen.on('display-removed', () => (noSecondScreen = false));
+}
 
 function extendDisplays(): Promise<void> {
   if (process.platform !== 'win32' || noSecondScreen || screen.getAllDisplays().length > 1 || !fs.existsSync(displaySwitch())) {
@@ -389,6 +392,7 @@ function registerIpc() {
 }
 
 app.whenReady().then(async () => {
+  watchDisplays();
   storage.setDataDir(app.getPath('userData'));
   loadLang(app.getPath('userData'));
   server = await startServer(app.getPath('userData'));
