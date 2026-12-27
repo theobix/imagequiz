@@ -20,6 +20,20 @@ export interface GameSettings {
   allowPlayerCharacters: boolean;
   /** The effects "Tilfeldig alle" and new images pick from. */
   randomFilters: FilterId[];
+  /** 'one': 1 point per correct answer. 'early': more points the earlier it is guessed. */
+  scoring: Scoring;
+}
+
+export type Scoring = 'one' | 'early';
+
+/**
+ * Points for a correct answer at this step (0 = most hidden, stepsPerImage = the answer image,
+ * where buzzing is closed). 'early': stepsPerImage points at the first step, down to 1 at the last.
+ */
+export function pointsFor(settings: Pick<GameSettings, 'scoring' | 'stepsPerImage'>, step: number): number {
+  if (settings.scoring !== 'early') return 1;
+  const n = settings.stepsPerImage;
+  return Math.max(1, n - Math.max(0, step));
 }
 
 export interface Character {
@@ -106,6 +120,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   autoStepSec: null,
   allowPlayerCharacters: true,
   randomFilters: ALL_FILTER_IDS,
+  scoring: 'one',
 };
 
 export function uid(prefix = ''): string {
@@ -156,6 +171,7 @@ function normalizeSettings(raw: (Partial<GameSettings> & { lockSec?: number }) |
   if (raw && typeof lockSec === 'number' && raw.answerTimerSec == null) s.answerTimerSec = lockSec;
   const known = Array.isArray(s.randomFilters) ? s.randomFilters.filter((id) => ALL_FILTER_IDS.includes(id)) : [];
   s.randomFilters = known.length ? known : ALL_FILTER_IDS;
+  if (s.scoring !== 'one' && s.scoring !== 'early') s.scoring = 'one';
   return s;
 }
 

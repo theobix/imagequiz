@@ -7,7 +7,7 @@ import os from 'os';
 import path from 'path';
 import { Server, Socket } from 'socket.io';
 import type { Character, GameFile } from '../shared/game';
-import { MAX_CHARACTERS, sanitizeCharacter, uid } from '../shared/game';
+import { MAX_CHARACTERS, pointsFor, sanitizeCharacter, uid } from '../shared/game';
 import { BODIES, HEADWEAR, ITEMS } from '../shared/avatar-parts';
 import { CharacterSaveResult, ClientToServer, PORT, PublicGame, ServerToClient, SessionState, Slide } from '../shared/protocol';
 import { loadTls } from './tls';
@@ -529,7 +529,11 @@ export async function startServer(certDir: string, port = Number(process.env.GAM
 
     socket.on('answer:correct', host(() => {
       if (!state.lockedBy) return;
-      setScore(state.lockedBy, (state.scores[state.lockedBy] ?? 0) + 1);
+      const g = state.game;
+      const step = isImage(state.slide) ? state.slide.step : 0;
+      const pts = g ? pointsFor(g.settings, step) : 1;
+      state.awarded = pts;
+      setScore(state.lockedBy, (state.scores[state.lockedBy] ?? 0) + pts);
       fastForwardToFinal();
     }));
     socket.on('answer:wrong', host(carryOn));

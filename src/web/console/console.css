@@ -214,3 +214,11 @@ button.pill.gold { border-radius: 99px; }
 .tuner-box { position: absolute; border: 2px dashed #ffd54f; background: #ffd54f22; box-shadow: 0 0 0 9999px #0006; pointer-events: none; }
 .tuner-preview { position: relative; background: #000; border-radius: 10px; aspect-ratio: 4 / 3; overflow: hidden; }
 .tuner-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+
+/* Settings: point system */
+.score-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.score-picks button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px;
+  border-radius: 12px; background: #20243a; border: 2px solid transparent; }
+.score-picks button small { color: var(--muted, #99a); font-weight: 400; line-height: 1.35; }
+.score-picks button.on { border-color: #ffb300; background: #ffb30018; }
+.score-picks button.on b { color: #ffd54f; }

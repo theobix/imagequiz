@@ -46,6 +46,8 @@ export interface SessionState {
   autoPaused: boolean;
   /** True while the remaining steps play quickly after a correct answer. */
   fastForward: boolean;
+  /** Points given for the last correct answer (shown with "Riktig!"). */
+  awarded?: number;
   showQr: boolean;
   showScores: boolean;
   joinUrl: string;

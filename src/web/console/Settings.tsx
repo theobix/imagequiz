@@ -74,6 +74,24 @@ export function SettingsTab({ game, update }: { game: GameFile; update: Update }
       </section>
 
       <section className="panel">
+        <h2>Poeng</h2>
+        <div className="field">
+          <div className="score-picks">
+            <button className={s.scoring === 'one' ? 'on' : ''} onClick={() => set({ scoring: 'one' })}>
+              <b>1 poeng</b>
+              <small>Like mye uansett når man gjetter riktig.</small>
+            </button>
+            <button className={s.scoring === 'early' ? 'on' : ''} onClick={() => set({ scoring: 'early' })}>
+              <b>Tidlig gir mer</b>
+              <small>
+                {s.stepsPerImage} poeng på første steg, ett mindre for hvert steg, og 1 poeng på siste steg før fasiten.
+              </small>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="panel">
         <h2>Bilder og tid</h2>
         <div className="field">
           <b>Steg per bilde: {s.stepsPerImage}</b>

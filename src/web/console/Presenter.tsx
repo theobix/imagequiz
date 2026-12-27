@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { PublicGame, SessionState, Slide } from '../../shared/protocol';
 import { filterLabel } from '../../shared/filters';
+import { pointsFor } from '../../shared/game';
 import { socket, useNow, useSession } from '../lib/socket';
 import { api } from '../lib/api';
 import { Avatar, mediaUrl } from '../components/Avatar';
@@ -128,7 +129,9 @@ export function Presenter({ onStop }: { onStop: () => void }) {
                 </div>
               </div>
               <div className="answer-buttons">
-                <button className="green big" onClick={() => socket.emit('answer:correct')} title="R">✔ Riktig (+1)</button>
+                <button className="green big" onClick={() => socket.emit('answer:correct')} title="R">
+                  ✔ Riktig (+{pointsFor(game.settings, s.kind === 'image' ? s.step : 0)})
+                </button>
                 <button className="red big" onClick={() => socket.emit('answer:wrong')} title="W">✖ Feil</button>
               </div>
             </>

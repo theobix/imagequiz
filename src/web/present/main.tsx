@@ -71,15 +71,6 @@ function TitleSlide({ game, state, theme }: { game: PublicGame; state: SessionSt
         <div className="title-card">
           <h1>{game.title || 'Bildequiz'}</h1>
           {game.subtitle && <h2>{game.subtitle}</h2>}
-          <div className="joined">
-            {playing(state).map((c) => (
-              <div key={c.id} className="joined-char in">
-                <Avatar look={c} crop="head" pose="idle" />
-                <span style={{ background: c.color }}>{c.name}</span>
-              </div>
-            ))}
-            {playing(state).length === 0 && <p className="joined-empty">Ingen har blitt med ennå – skann QR-koden!</p>}
-          </div>
         </div>
         <div className="title-qr">
           <div className="qr-title">Bli med med mobilen 📱</div>
@@ -316,7 +307,9 @@ function App() {
           )}
         </div>
       )}
-      {state.fastForward && <div className="correct-badge">✅ Riktig!</div>}
+      {state.fastForward && (
+        <div className="correct-badge">✅ Riktig!{game.settings.scoring === 'early' && state.awarded ? ` +${state.awarded}` : ''}</div>
+      )}
       {locked && !burstChar && slide.kind === 'image' && <AnswerBanner character={locked} state={state} game={game} />}
       {state.showQr && slide.kind === 'image' && <CornerQr url={state.joinUrl} theme={theme} />}
       {slide.kind !== 'end' && <Scoreboard game={game} state={state} />}
