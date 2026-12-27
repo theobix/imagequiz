@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ColorPicker, LookPickers, useStuck, type CharacterLook } from './CharacterEditor';
 import { FaceEditor, type Segment } from './FaceEditor';
+import { needsRemoteCamera, openRemoteCamera } from './remoteCamera';
+import { useT } from '../lib/i18n';
 import './editor.css';
 
 type Step = 'name' | 'face' | 'look';
@@ -36,9 +38,29 @@ export function CharacterWizard({
   const [c, setC] = useState<CharacterLook>(initial);
   const [step, setStep] = useState<Step>('name');
   const [faceOpen, setFaceOpen] = useState<false | 'camera' | 'pick'>(false);
+  /** A photo from the HTTPS camera tab, for the face editor to start with. */
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  // Plain http: "Take photo" opens the live camera in the HTTPS tab (from the tap itself, or the
+  // browser blocks the tab), then the face editor with the photo.
+  const takePhoto = async () => {
+    if (needsRemoteCamera()) {
+      const p = openRemoteCamera();
+      if (p) {
+        const b = await p;
+        if (b) {
+          setPhoto(b);
+          setFaceOpen('pick');
+        }
+        return;
+      }
+    }
+    setPhoto(null);
+    setFaceOpen('camera');
+  };
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
+  const t = useT();
   const [stageRef, stuck] = useStuck<HTMLDivElement>(step === 'look');
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -54,8 +76,8 @@ export function CharacterWizard({
 
   const nameError = (name: string) => {
     const n = name.trim();
-    if (!n) return 'Skriv inn et navn.';
-    if (takenNames.includes(n.toLowerCase())) return 'Det navnet er allerede tatt.';
+    if (!n) return t.wizard.typeName;
+    if (takenNames.includes(n.toLowerCase())) return t.wizard.nameTaken;
     return '';
   };
   const nextFromName = () => {
@@ -80,13 +102,13 @@ export function CharacterWizard({
     <div className="ed mobile wizard" ref={scroller}>
       <header className="wiz-top">
         {index > 0 ? (
-          <button className="ghost" onClick={() => go(STEPS[index - 1])}><ChevronLeft /> Tilbake</button>
+          <button className="ghost" onClick={() => go(STEPS[index - 1])}><ChevronLeft /> {t.common.back}</button>
         ) : onCancel ? (
-          <button className="ghost" onClick={onCancel}>Avbryt</button>
+          <button className="ghost" onClick={onCancel}>{t.common.cancel}</button>
         ) : (
           <span className="wiz-spacer" />
         )}
-        <div className="wiz-dots" aria-label={`Steg ${index + 1} av ${STEPS.length}`}>
+        <div className="wiz-dots" aria-label={t.wizard.stepOf(index + 1, STEPS.length)}>
           {STEPS.map((s, i) => <i key={s} className={i <= index ? 'on' : ''} />)}
         </div>
         <span className="wiz-spacer" />
@@ -94,13 +116,13 @@ export function CharacterWizard({
 
       {step === 'name' && (
         <form className="wiz-center" onSubmit={(e) => { e.preventDefault(); nextFromName(); }}>
-          <h1>{editing ? 'Hva heter du?' : 'Hei! Hva heter du?'}</h1>
+          <h1>{editing ? t.wizard.whatName : t.wizard.helloName}</h1>
           <input
             className="wiz-name"
             autoFocus
             value={c.name}
             maxLength={16}
-            placeholder="Navnet ditt"
+            placeholder={t.character.namePlaceholder}
             enterKeyHint="next"
             autoComplete="off"
             onChange={(e) => {
@@ -109,45 +131,45 @@ export function CharacterWizard({
             }}
           />
           {error && <p className="wiz-error">{error}</p>}
-          <button type="submit" className="primary wiz-next" disabled={!c.name.trim()}>Neste <ChevronRight /></button>
+          <button type="submit" className="primary wiz-next" disabled={!c.name.trim()}>{t.common.next} <ChevronRight /></button>
         </form>
       )}
 
       {step === 'face' && (
         <div className="wiz-center">
-          <h1>Ta et bilde av ansiktet ditt</h1>
-          <p className="wiz-sub">Ansiktet ditt settes på figuren. Du kan hoppe over og bruke et tegnet ansikt.</p>
+          <h1>{t.wizard.faceTitle}</h1>
+          <p className="wiz-sub">{t.wizard.faceSub}</p>
           <div className="wiz-face" style={{ ['--c' as string]: c.color }}>
             <Avatar look={c} crop="head" className="wiz-head" />
           </div>
-          <button className="primary wiz-next" onClick={() => setFaceOpen('camera')}>
-            <Camera /> {c.face ? 'Ta nytt bilde' : 'Ta bilde'}
+          <button className="primary wiz-next" onClick={() => void takePhoto()}>
+            <Camera /> {c.face ? t.wizard.retake : t.wizard.take}
           </button>
-          <button className="wiz-next" onClick={() => setFaceOpen('pick')}><FolderOpen /> Velg et bilde du har</button>
+          <button className="wiz-next" onClick={() => { setPhoto(null); setFaceOpen('pick'); }}><FolderOpen /> {t.wizard.pick}</button>
           {c.face ? (
             <>
-              <button className="wiz-next" onClick={() => go('look')}>Neste <ChevronRight /></button>
-              <button className="ghost" onClick={() => change({ face: null })}>Bruk tegnet ansikt i stedet</button>
+              <button className="wiz-next" onClick={() => go('look')}>{t.common.next} <ChevronRight /></button>
+              <button className="ghost" onClick={() => change({ face: null })}>{t.wizard.useDrawn}</button>
             </>
           ) : (
-            <button className="ghost wiz-skip" onClick={() => go('look')}>Hopp over</button>
+            <button className="ghost wiz-skip" onClick={() => go('look')}>{t.wizard.skip}</button>
           )}
         </div>
       )}
 
       {step === 'look' && (
         <div className="wiz-look">
-          <h1>Kle på {c.name}</h1>
+          <h1>{t.wizard.dressUp(c.name)}</h1>
           <div className={`char-stage ${stuck ? 'stuck' : ''}`} ref={stageRef} style={{ ['--c' as string]: c.color }}>
             <Avatar look={c} pose={celebrate ? 'celebrate' : 'idle'} className="stage-avatar wiz-avatar" />
-            <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? <><Pause /> Stå stille</> : <><PartyPopper /> Test feiring</>}</button>
+            <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? <><Pause /> {t.character.standStill}</> : <><PartyPopper /> {t.character.testCelebrate}</>}</button>
           </div>
           <ColorPicker c={c} onChange={change} />
           <LookPickers c={c} onChange={change} />
           <div className="char-footer">
             {error && <p className="wiz-error">{error}</p>}
             <button className="primary wiz-next" disabled={busy} onClick={submit}>
-              {busy ? 'Lagrer…' : editing ? 'Lagre' : <>Bli med! <PartyPopper /></>}
+              {busy ? t.common.saving : editing ? t.common.save : <>{t.wizard.join} <PartyPopper /></>}
             </button>
           </div>
         </div>
@@ -158,6 +180,7 @@ export function CharacterWizard({
           character={c}
           mobile
           initialCamera={faceOpen === 'camera'}
+          initialPhoto={photo}
           segment={segment}
           saveFace={saveFace}
           onCancel={() => setFaceOpen(false)}

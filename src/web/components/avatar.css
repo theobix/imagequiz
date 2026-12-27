@@ -1,4 +1,5 @@
-.avatar { overflow: visible; }
+/* Characters keep their own colours: no recolouring by dark modes or high-contrast themes. */
+.avatar { overflow: visible; forced-color-adjust: none; color-scheme: only light; }
 .avatar g { transform-box: view-box; }
 .avatar .body { transform-origin: 100px 345px; }
 .avatar .head { transform-origin: 100px 165px; }

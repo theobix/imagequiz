@@ -12,6 +12,7 @@ import type { HeadMask } from '../editor/segment';
 import { Avatar } from '../components/Avatar';
 import { Snow } from '../components/Snow';
 import { theme as getTheme } from '../themes';
+import { getT, useT } from '../lib/i18n';
 import './player.css';
 import '../lib/icons.css';
 
@@ -20,6 +21,7 @@ function App() {
   const me = useMe();
   const theme = getTheme(state?.game?.theme);
   const [denied, setDenied] = useState<string | null>(null);
+  const t = useT();
 
   useEffect(() => {
     document.body.dataset.theme = theme.id;
@@ -27,8 +29,8 @@ function App() {
 
   useEffect(() => {
     const on = ({ characterId }: { characterId: string }) => {
-      const name = state?.game?.characters.find((c) => c.id === characterId)?.name ?? 'Den';
-      setDenied(`${name} er allerede tatt`);
+      const name = state?.game?.characters.find((c) => c.id === characterId)?.name;
+      setDenied(getT().phone.taken(name));
       setTimeout(() => setDenied(null), 2500);
     };
     socket.on('claim:denied', on);
@@ -103,7 +105,7 @@ function App() {
   return (
     <>
       {theme.snow && <Snow count={40} />}
-      {!connected && <div className="offline">Kobler til…</div>}
+      {!connected && <div className="offline">{t.phone.connecting}</div>}
       {screen}
       {denied && <div className="toast denied">{denied}</div>}
     </>
@@ -111,21 +113,23 @@ function App() {
 }
 
 function NoCharacters() {
+  const t = useT();
   return (
     <main className="waiting">
       <div className="waiting-icon"><UserX /></div>
-      <h1>Ingen ledige figurer</h1>
-      <p>Be verten legge til en figur til deg på PC-en.</p>
+      <h1>{t.phone.noFree}</h1>
+      <p>{t.phone.noFreeHelp}</p>
     </main>
   );
 }
 
 function Waiting() {
+  const t = useT();
   return (
     <main className="waiting">
       <div className="waiting-icon"><Hourglass /></div>
-      <h1>Spillet har ikke startet ennå</h1>
-      <p>Denne siden oppdaterer seg selv når verten starter presentasjonen.</p>
+      <h1>{t.phone.notStarted}</h1>
+      <p>{t.phone.notStartedHelp}</p>
     </main>
   );
 }
@@ -133,9 +137,10 @@ function Waiting() {
 function Select({ state, chars, onCreate }: { state: SessionState; chars: Character[]; onCreate?: () => void }) {
   const count = chars.length + (onCreate ? 1 : 0);
   const cols = count <= 6 ? 2 : 3;
+  const t = useT();
   return (
     <main className="select">
-      <h1>{onCreate ? 'Velg en figur eller lag din egen' : 'Velg hvem du er'}</h1>
+      <h1>{onCreate ? t.phone.pickOrMake : t.phone.pick}</h1>
       <div className="cards" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
         {chars.map((c) => {
           // Taken by a phone that is still connected. (Taken by a disconnected phone: you can log back in.)
@@ -146,15 +151,15 @@ function Select({ state, chars, onCreate }: { state: SessionState; chars: Charac
               onClick={() => socket.emit('claim', { characterId: c.id })}>
               <Avatar look={c} pose="idle" className="card-avatar" />
               <span style={{ background: c.color }}>{c.name}</span>
-              {taken && <em>Tatt</em>}
-              {rejoin && <em className="rejoin-tag">Logg inn igjen</em>}
+              {taken && <em>{t.phone.takenTag}</em>}
+              {rejoin && <em className="rejoin-tag">{t.phone.rejoin}</em>}
             </button>
           );
         })}
         {onCreate && (
           <button className="card create" onClick={onCreate}>
             <div className="create-plus"><Plus /></div>
-            <span>Lag din egen</span>
+            <span>{t.phone.makeOwn}</span>
           </button>
         )}
       </div>
@@ -170,7 +175,7 @@ async function uploadFace(dataUrl: string): Promise<string | null> {
     body: JSON.stringify({ clientId: clientId(), dataUrl }),
   });
   const body = (await r.json().catch(() => ({}))) as { face?: string; error?: string };
-  if (!r.ok || !body.face) throw new Error(body.error ?? 'Opplastingen feilet.');
+  if (!r.ok || !body.face) throw new Error(body.error ?? getT().phone.uploadFailed);
   return body.face;
 }
 
@@ -217,7 +222,7 @@ async function segmentOnPc(img: ImageBitmap): Promise<HeadMask | null> {
 function saveCharacter(id: string | undefined, look: CharacterLook): Promise<string | null> {
   return new Promise((resolve) => {
     socket.timeout(8000).emit('character:save', { id, character: look }, (err: Error | null, r: CharacterSaveResult) => {
-      if (err) resolve('Fikk ikke svar fra spillet. Prøv igjen.');
+      if (err) resolve(getT().phone.noAnswer);
       else resolve(r.ok ? null : r.error);
     });
   });
@@ -229,8 +234,9 @@ function EditCharacter({ character, onDone }: { character: Character; onDone: ()
   const [look, setLook] = useState<CharacterLook>(rest);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const t = useT();
   const save = async () => {
-    if (!look.name.trim()) return setError('Skriv inn et navn.');
+    if (!look.name.trim()) return setError(t.wizard.typeName);
     setBusy(true);
     const e = await saveCharacter(id, { ...look, name: look.name.trim() });
     setBusy(false);
@@ -240,7 +246,7 @@ function EditCharacter({ character, onDone }: { character: Character; onDone: ()
   return (
     <CharacterEditor
       mobile
-      title="Endre figuren din"
+      title={t.phone.editTitle}
       character={look}
       onChange={(patch) => {
         setLook((l) => ({ ...l, ...patch }));
@@ -251,8 +257,8 @@ function EditCharacter({ character, onDone }: { character: Character; onDone: ()
       footer={
         <>
           {error && <p className="status" style={{ flexBasis: '100%', margin: 0 }}>{error}</p>}
-          <button onClick={onDone}>Avbryt</button>
-          <button className="primary" disabled={busy} onClick={save}>{busy ? 'Lagrer…' : 'Lagre'}</button>
+          <button onClick={onDone}>{t.common.cancel}</button>
+          <button className="primary" disabled={busy} onClick={save}>{busy ? t.common.saving : t.common.save}</button>
         </>
       }
     />
@@ -273,6 +279,7 @@ function Buzzer({ me, state, onEdit, canSwitch }: { me: Character; state: Sessio
   const open = slide.kind === 'image' && slide.step < steps && !state.fastForward;
   const canBuzz = open && !lockedBy && !used;
   const lockedChar = chars.find((c) => c.id === lockedBy);
+  const t = useT();
 
   // Short "new round" notice whenever the round number goes up during an image.
   const [newRound, setNewRound] = useState(false);
@@ -284,9 +291,9 @@ function Buzzer({ me, state, onEdit, canSwitch }: { me: Character; state: Sessio
     if (lastRound.current !== null && state.round > lastRound.current && sameImage) {
       setNewRound(true);
       navigator.vibrate?.([80, 60, 80]);
-      const t = setTimeout(() => setNewRound(false), 2000);
+      const timer = setTimeout(() => setNewRound(false), 2000);
       lastRound.current = state.round;
-      return () => clearTimeout(t);
+      return () => clearTimeout(timer);
     }
     lastRound.current = state.round;
     lastImage.current = img;
@@ -299,20 +306,21 @@ function Buzzer({ me, state, onEdit, canSwitch }: { me: Character; state: Sessio
     socket.emit('buzz');
   };
 
-  let label = 'TRYKK!';
+  const b = t.phone.buzzer;
+  let label = b.press;
   let info: string | null = null;
   if (slide.kind === 'title') {
-    label = 'KLAR';
-    info = 'Venter på første bilde…';
+    label = b.ready;
+    info = b.readyInfo;
   } else if (slide.kind === 'end') {
-    label = 'SLUTT';
-    info = 'Takk for nå!';
+    label = b.end;
+    info = b.endInfo;
   } else if (!open) {
-    label = 'FASIT';
-    info = 'Venter på neste bilde…';
+    label = b.answer;
+    info = b.answerInfo;
   } else if (used && !lockedBy) {
-    label = 'BRUKT';
-    info = 'Du har brukt buzzeren på dette bildet. Når alle har buzzet (eller verten gir ny sjanse), kan du trykke igjen.';
+    label = b.used;
+    info = b.usedInfo;
   }
 
   return (
@@ -320,8 +328,8 @@ function Buzzer({ me, state, onEdit, canSwitch }: { me: Character; state: Sessio
       <header>
         <Avatar look={me} pose="idle" crop="head" className="me-avatar" />
         <div className="me-name" style={{ textShadow: `0 3px 0 ${me.color}, 0 2px 8px #000a` }}>{me.name}</div>
-        {onEdit && <button className="switch" onClick={onEdit}><Pencil /> Endre utseende</button>}
-        {canSwitch && <button className="switch" onClick={() => socket.emit('unclaim')}>Bytt</button>}
+        {onEdit && <button className="switch" onClick={onEdit}><Pencil /> {t.phone.editLook}</button>}
+        {canSwitch && <button className="switch" onClick={() => socket.emit('unclaim')}>{t.phone.switch}</button>}
       </header>
 
       <div className="scores" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(4, players.length))}, 1fr)` }}>
@@ -335,7 +343,7 @@ function Buzzer({ me, state, onEdit, canSwitch }: { me: Character; state: Sessio
       </div>
 
       <div className="round-info">
-        {slide.kind === 'image' ? `Bilde ${slide.index + 1} av ${game.images.length}` : game.title}
+        {slide.kind === 'image' ? t.phone.imageOf(slide.index + 1, game.images.length) : game.title}
       </div>
 
       <div className="buzz-wrap">
@@ -350,19 +358,19 @@ function Buzzer({ me, state, onEdit, canSwitch }: { me: Character; state: Sessio
       </div>
 
       {info && !lockedBy && <div className="used-info">{info}</div>}
-      {newRound && !lockedBy && open && <div className="toast"><BellRing /> Alle kan buzze igjen!</div>}
+      {newRound && !lockedBy && open && <div className="toast"><BellRing /> {t.phone.newRound}</div>}
 
       {lockedChar && (
         <div className={`banner ${iWon ? 'won' : 'lost'}`}>
           {iWon ? (
             <>
-              <div className="big"><PartyPopper /> DU VAR FØRST! <PartyPopper /></div>
-              <div>Svar nå!</div>
+              <div className="big"><PartyPopper /> {t.phone.youFirst} <PartyPopper /></div>
+              <div>{t.phone.answerNow}</div>
             </>
           ) : (
             <>
               <Avatar look={lockedChar} pose="celebrate" className="banner-avatar" />
-              <div className="big">{lockedChar.name} var først!</div>
+              <div className="big">{t.phone.wasFirst(lockedChar.name)}</div>
             </>
           )}
         </div>
@@ -379,12 +387,13 @@ class Crashed extends Component<{ children: ReactNode }, { error: string | null 
   }
   render() {
     if (!this.state.error) return this.props.children;
+    const t = getT();
     return (
       <main className="waiting">
         <div className="waiting-icon"><Frown /></div>
-        <h1>Noe gikk galt</h1>
-        <p>Last inn siden på nytt. Figuren din blir husket.</p>
-        <button className="crash-reload" onClick={() => location.reload()}>Last inn på nytt</button>
+        <h1>{t.phone.crashed}</h1>
+        <p>{t.phone.crashedHelp}</p>
+        <button className="crash-reload" onClick={() => location.reload()}>{t.phone.reload}</button>
         <p className="crash-detail">{this.state.error}</p>
       </main>
     );

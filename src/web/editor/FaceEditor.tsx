@@ -1,9 +1,12 @@
-import { Camera, FolderOpen } from 'lucide-react';
+import { Camera, FolderOpen, Video } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Character } from '../../shared/game';
 import { Avatar, FACE_GUIDES } from '../components/Avatar';
 import type { HeadMask } from './segment';
 import { LiveCamera, liveCameraAvailable } from './LiveCamera';
+import { decodePhoto } from './photo';
+import { needsRemoteCamera, openRemoteCamera } from './remoteCamera';
+import { useT } from '../lib/i18n';
 
 /** Finds head + hair in a photo. Null = no head found / not available (a soft rounded edge is used). */
 export type Segment = (img: ImageBitmap) => Promise<HeadMask | null>;
@@ -33,6 +36,7 @@ export function FaceEditor({
   mobile = false,
   segment = localSegment,
   initialCamera = false,
+  initialPhoto = null,
 }: {
   character: Omit<Character, 'id'>;
   /** Stores the PNG and returns its path in the game folder (null on failure). */
@@ -44,6 +48,8 @@ export function FaceEditor({
   segment?: Segment;
   /** Open straight on the camera (phones, when the live camera works). */
   initialCamera?: boolean;
+  /** Start with this photo (taken in the HTTPS camera tab before the editor opened). */
+  initialPhoto?: Blob | null;
 }) {
   const [src, setSrc] = useState<ImageBitmap | null>(null);
   const [aiMask, setAiMask] = useState<HTMLCanvasElement | null>(null);
@@ -53,6 +59,7 @@ export function FaceEditor({
   /** Eyes and chin were lined up automatically. */
   const [aligned, setAligned] = useState(false);
   const [status, setStatus] = useState('');
+  const t = useT();
   const [xf, setXf] = useState<Xf>({ x: OUT / 2, y: OUT / 2, scale: 1, rot: 0 });
   const live = mobile && liveCameraAvailable();
   const [camera, setCamera] = useState(initialCamera && live);
@@ -70,7 +77,7 @@ export function FaceEditor({
     // Default fit: image height ≈ 1.3 × the output, centred.
     const scale = (OUT * 1.3) / bmp.height;
     setXf({ x: OUT / 2, y: OUT / 2, scale, rot: 0 });
-    setStatus('Finner hode og hår…');
+    setStatus(t.face.finding);
     setCutting(true);
     try {
       const m = await segment(bmp);
@@ -101,26 +108,40 @@ export function FaceEditor({
         }
         setStatus('');
       } else {
-        setStatus('Fant ikke ansiktet automatisk. Prøv gjerne et bilde der ansiktet synes godt, rett forfra.');
+        setStatus(t.face.notFound);
         setMask('soft');
       }
     } catch (e) {
       console.warn(e);
-      setStatus('Klarte ikke å klippe ut ansiktet. Prøv gjerne et annet bilde.');
+      setStatus(t.face.cutFailed);
       setMask('soft');
     } finally {
       setCutting(false);
     }
   };
 
-  const onFile = async (f: File | undefined) => {
+  useEffect(() => {
+    if (initialPhoto) void onFile(initialPhoto);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Phones on plain http: the live camera in the HTTPS tab. */
+  const remote = mobile && !live && needsRemoteCamera();
+  const openRemote = async () => {
+    const p = openRemoteCamera();
+    if (!p) return setStatus(t.face.noCameraHere);
+    const photo = await p;
+    if (photo) await onFile(photo);
+  };
+
+  const onFile = async (f: Blob | undefined) => {
     if (!f) return;
     try {
       // Decode straight to a modest size: a phone photo is 12+ megapixels, and the cutout,
       // preview and export never need more than this (the output face is 512 px).
-      await load(await createImageBitmap(f, { imageOrientation: 'from-image', resizeWidth: 1280, resizeQuality: 'high' }));
+      // (decodePhoto also turns a photo that the camera app stored sideways the right way up.)
+      await load(await decodePhoto(f, 1280));
     } catch {
-      setStatus('Kunne ikke lese bildet.');
+      setStatus(t.face.unreadable);
     }
   };
 
@@ -190,22 +211,22 @@ export function FaceEditor({
       g.font = 'bold 12px Segoe UI, sans-serif';
       g.fillText(label, 6, f * VIEW - 5);
     };
-    line(FACE_GUIDES.eyes, 'Øyne');
-    line(FACE_GUIDES.chin, 'Hake');
+    line(FACE_GUIDES.eyes, t.face.eyes);
+    line(FACE_GUIDES.chin, t.face.chin);
     g.setLineDash([]);
-  }, [src, xf, mask, aiMask]);
+  }, [src, xf, mask, aiMask, t]);
 
   const save = async () => {
     const c = document.createElement('canvas');
     compose(c);
     setSaving(true);
-    setStatus('Lagrer…');
+    setStatus(t.common.saving);
     try {
       const rel = await saveFace(c.toDataURL('image/png'));
       if (rel) onSave(rel);
-      else setStatus('Kunne ikke lagre bildet.');
+      else setStatus(t.face.saveFailed);
     } catch (e) {
-      setStatus(`Kunne ikke lagre bildet. ${(e as Error)?.message ?? ''}`);
+      setStatus(`${t.face.saveFailed} ${(e as Error)?.message ?? ''}`);
     } finally {
       setSaving(false);
     }
@@ -247,12 +268,12 @@ export function FaceEditor({
   return (
     <div className={`modal-bg ${mobile ? 'mobile' : ''}`} onMouseDown={(e) => !mobile && e.target === e.currentTarget && onCancel()}>
       <div className="modal face-editor">
-        <h2>Ansikt for {character.name || 'figuren'}</h2>
+        <h2>{t.face.title(character.name)}</h2>
         {mobile && cutting && (
           <div className="cut-loading" role="status">
             <div className="cut-spinner" />
-            <b>Klipper ut ansiktet…</b>
-            <span>Det tar noen sekunder</span>
+            <b>{t.face.cutting}</b>
+            <span>{t.face.fewSeconds}</span>
           </div>
         )}
         {camera && live ? (
@@ -285,33 +306,34 @@ export function FaceEditor({
                   onPointerCancel={onPointerUp}
                   onWheel={(e) => setXf((v) => ({ ...v, scale: v.scale * (e.deltaY < 0 ? 1.06 : 1 / 1.06) }))}
                 />
-                {!src && <div className="face-empty">Velg et bilde eller ta et med kameraet</div>}
+                {!src && <div className="face-empty">{t.face.empty}</div>}
               </div>
               <div className="row">
                 <label className="button primary">
-                  <FolderOpen /> Velg bilde
+                  <FolderOpen /> {t.face.choose}
                   <input type="file" accept="image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
                 </label>
                 {mobile && !live ? (
-                  // No live camera here (not https): the phone's own camera app, via the file picker.
-                  <label className="button">
-                    <Camera /> Ta bilde
-                    <input type="file" accept="image/*" capture="user" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-                  </label>
+                  <>
+                    {/* No live camera on this page (plain http): the phone's own camera app, via the file picker… */}
+                    <label className="button">
+                      <Camera /> {t.face.cameraApp}
+                      <input type="file" accept="image/*" capture="user" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+                    </label>
+                    {/* …or the live camera with the face guides, in the HTTPS tab. */}
+                    {remote && <button onClick={() => void openRemote()}><Video /> {t.face.liveCamera}</button>}
+                  </>
                 ) : (
-                  <button onClick={() => setCamera(true)}><Camera /> Ta bilde</button>
+                  <button onClick={() => setCamera(true)}><Camera /> {t.wizard.take}</button>
                 )}
               </div>
+              {remote && !src && <p className="help">{t.face.liveCameraHelp}</p>}
             </div>
             <div className="face-right">
               {src && (
                 <>
                   <p className="help">
-                    {aligned
-                      ? `Øynene og haken er plassert automatisk. Ser det rart ut, kan du dra bildet${mobile ? ' eller knipe med to fingre' : ' eller scrolle'} for å justere.`
-                      : mobile
-                        ? 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Knip og vri med to fingre for å zoome og rotere.'
-                        : 'Dra bildet så øynene ligger på den blå linjen og haken på den nederste. Scroll for å zoome.'}
+                    {aligned ? t.face.aligned(mobile) : mobile ? t.face.dragMobile : t.face.dragDesktop}
                   </p>
                   {preview && !mobile && (
                     <div className="face-preview">
@@ -326,8 +348,8 @@ export function FaceEditor({
           </div>
         )}
         <div className="row end">
-          <button onClick={onCancel}>Avbryt</button>
-          <button className="primary" disabled={!src || camera || saving} onClick={save}>Bruk ansiktet</button>
+          <button onClick={onCancel}>{t.common.cancel}</button>
+          <button className="primary" disabled={!src || camera || saving} onClick={save}>{t.face.use}</button>
         </div>
       </div>
     </div>
@@ -337,12 +359,13 @@ export function FaceEditor({
 function Webcam({ onShot, onCancel }: { onShot: (b: ImageBitmap) => void; onCancel: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [err, setErr] = useState('');
+  const t = useT();
   const [count, setCount] = useState<number | null>(null);
 
   useEffect(() => {
     let stream: MediaStream | null = null;
     if (!navigator.mediaDevices?.getUserMedia) {
-      setErr('Kameraet er ikke tilgjengelig her.');
+      setErr(t.face.noCameraHere);
       return;
     }
     navigator.mediaDevices
@@ -351,7 +374,7 @@ function Webcam({ onShot, onCancel }: { onShot: (b: ImageBitmap) => void; onCanc
         stream = s;
         if (video.current) video.current.srcObject = s;
       })
-      .catch(() => setErr('Fant ikke noe kamera, eller tilgang ble nektet.'));
+      .catch(() => setErr(t.face.noCamera));
     return () => stream?.getTracks().forEach((t) => t.stop());
   }, []);
 
@@ -382,8 +405,8 @@ function Webcam({ onShot, onCancel }: { onShot: (b: ImageBitmap) => void; onCanc
       {err ? <p className="status">{err}</p> : <video ref={video} autoPlay playsInline muted />}
       {count !== null && <div className="webcam-count">{count}</div>}
       <div className="row">
-        <button onClick={onCancel}>Tilbake</button>
-        <button className="primary" disabled={!!err || count !== null} onClick={shoot}><Camera /> Ta bilde</button>
+        <button onClick={onCancel}>{t.common.back}</button>
+        <button className="primary" disabled={!!err || count !== null} onClick={shoot}><Camera /> {t.wizard.take}</button>
       </div>
     </div>
   );

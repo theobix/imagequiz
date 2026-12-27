@@ -1,3 +1,4 @@
+import { tm } from './i18n';
 import fs from 'fs';
 import path from 'path';
 import AdmZip from 'adm-zip';
@@ -182,7 +183,7 @@ export function openGameFile(file: string): LoadedGame {
       fs.writeFileSync(target, entry.getData());
       if (entry.entryName === 'game.json') hasGame = true;
     }
-    if (!hasGame) throw new Error('Filen inneholder ikke et spill (game.json mangler).');
+    if (!hasGame) throw new Error(tm().noGameInFile);
     writeMeta(dir, { file, dirty: false });
     const loaded = load(dir);
     addRecent(file, loaded.game);
@@ -253,7 +254,7 @@ export async function saveGameFile(dir: string, game: GameFile, file: string) {
 }
 
 export function suggestedFileName(title: string): string {
-  const name = title.replace(/[<>:"/\\|?*\x00-\x1f]+/g, '').trim() || 'Bildequiz';
+  const name = title.replace(/[<>:"/\\|?*\x00-\x1f]+/g, '').trim() || 'Imagequiz';
   return `${name}.${GAME_EXT}`;
 }
 

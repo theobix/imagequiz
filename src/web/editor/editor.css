@@ -170,3 +170,7 @@
 .ed.mobile .char-stage.stuck .stage-avatar { height: var(--small); }
 .ed.mobile .char-stage > button.ghost { transition: opacity 0.2s; }
 .ed.mobile .char-stage.stuck > button.ghost { opacity: 0; pointer-events: none; }
+
+/* The HTTPS camera tab (camera.html): a message when it can't be used. */
+html:has(.camera-msg), body:has(.camera-msg) { margin: 0; background: #14161f; }
+.ed.camera-msg { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; color: #eef; font: 17px/1.4 system-ui, sans-serif; box-sizing: border-box; }

@@ -20,32 +20,33 @@ export type HeadwearId =
 
 export type ItemId = 'bibel' | 'stekespade' | 'spillkonsoll' | 'volleyball' | 'champagneglass';
 
-export const BODIES: { id: BodyId; label: string }[] = [
-  { id: 'hverdag-mann', label: 'Hverdagsklær (mann)' },
-  { id: 'hverdag-kvinne', label: 'Hverdagsklær (kvinne)' },
-  { id: 'julegenser', label: 'Julegenser' },
-  { id: 'forkle', label: 'Forkle' },
-  { id: 'dress', label: 'Dress' },
-  { id: 'kjole', label: 'Festkjole' },
-  { id: 'badeshorts', label: 'Badeshorts' },
-  { id: 'bikini', label: 'Bikini' },
-  { id: 'bleie', label: 'Bleie' },
+/** The part lists, in picker order. Their names are in the pages' dictionaries. */
+export const BODIES: { id: BodyId }[] = [
+  { id: 'hverdag-mann' },
+  { id: 'hverdag-kvinne' },
+  { id: 'julegenser' },
+  { id: 'forkle' },
+  { id: 'dress' },
+  { id: 'kjole' },
+  { id: 'badeshorts' },
+  { id: 'bikini' },
+  { id: 'bleie' },
 ];
 
-export const HEADWEAR: { id: HeadwearId; label: string }[] = [
-  { id: 'hodetelefoner', label: 'Hodetelefoner' },
-  { id: 'kokkelue', label: 'Kokkelue' },
-  { id: 'svettebaand', label: 'Svettebånd' },
-  { id: 'dresshatt', label: 'Hatt' },
-  { id: 'svommebriller', label: 'Svømmebriller' },
-  { id: 'smokk', label: 'Smokk' },
-  { id: 'solbriller', label: 'Solbriller' },
+export const HEADWEAR: { id: HeadwearId }[] = [
+  { id: 'hodetelefoner' },
+  { id: 'kokkelue' },
+  { id: 'svettebaand' },
+  { id: 'dresshatt' },
+  { id: 'svommebriller' },
+  { id: 'smokk' },
+  { id: 'solbriller' },
 ];
 
-export const ITEMS: { id: ItemId; label: string }[] = [
-  { id: 'bibel', label: 'Bibel' },
-  { id: 'stekespade', label: 'Stekespade' },
-  { id: 'spillkonsoll', label: 'Spillkonsoll' },
-  { id: 'volleyball', label: 'Volleyball' },
-  { id: 'champagneglass', label: 'Champagneglass' },
+export const ITEMS: { id: ItemId }[] = [
+  { id: 'bibel' },
+  { id: 'stekespade' },
+  { id: 'spillkonsoll' },
+  { id: 'volleyball' },
+  { id: 'champagneglass' },
 ];

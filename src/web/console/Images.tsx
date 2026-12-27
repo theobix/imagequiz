@@ -2,7 +2,8 @@ import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crosshair, Di
 import { useState } from 'react';
 import type { GameFile, GameImage } from '../../shared/game';
 import { newSeed } from '../../shared/game';
-import { ALL_FILTER_IDS, FILTERS, FILTER_GROUPS, FilterId, SEEDED_FILTERS, TUNABLE_FILTERS, filterLabel, randomFilters } from '../../shared/filters';
+import { ALL_FILTER_IDS, FILTERS, FILTER_GROUPS, FilterId, SEEDED_FILTERS, TUNABLE_FILTERS, randomFilters } from '../../shared/filters';
+import { useT } from '../lib/i18n';
 import { Tuner } from './Tuner';
 import { api } from '../lib/api';
 import { mediaUrl } from '../components/Avatar';
@@ -11,6 +12,7 @@ import { theme as getTheme } from '../themes';
 import type { Update } from './main';
 
 export function ImagesTab({ game, update }: { game: GameFile; update: Update }) {
+  const t = useT();
   const [selected, setSelected] = useState<string | null>(game.images[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export function ImagesTab({ game, update }: { game: GameFile; update: Update }) 
 
   const randomizeAll = () => {
     if (!game.images.length) return;
-    if (!confirm(`Gi alle ${game.images.length} bildene et nytt tilfeldig filter og ny rekkefølge?\n\nFiltervalg du har gjort for enkeltbilder blir overskrevet.`)) return;
+    if (!confirm(t.images.confirmShuffle(game.images.length))) return;
     update((g) => {
       // Random order, and never the same type of effect twice in a row.
       const order = g.images.slice();
@@ -102,36 +104,36 @@ export function ImagesTab({ game, update }: { game: GameFile; update: Update }) 
     >
       <div className="images-list">
         <div className="toolbar">
-          <button className="primary" disabled={busy} onClick={() => add(() => api().importFiles())}><Plus /> Legg til bilder</button>
-          <button disabled={busy} onClick={() => add(() => api().importFolder())}><FolderPlus /> Legg til mappe</button>
+          <button className="primary" disabled={busy} onClick={() => add(() => api().importFiles())}><Plus /> {t.images.addImages}</button>
+          <button disabled={busy} onClick={() => add(() => api().importFolder())}><FolderPlus /> {t.images.addFolder}</button>
           <span className="spacer" />
           <div className="random-group">
-            <button disabled={!game.images.length} onClick={randomizeAll}><Dices /> Tilfeldig alle</button>
+            <button disabled={!game.images.length} onClick={randomizeAll}><Dices /> {t.images.shuffleAll}</button>
             <button className={`random-pick ${pickOpen ? 'on' : ''}`} onClick={() => setPickOpen((v) => !v)}
-              title="Velg hvilke filtre som kan bli valgt tilfeldig">
-              <SlidersHorizontal /> {pool.length === ALL_FILTER_IDS.length ? 'Alle filtre' : `${pool.length} av ${ALL_FILTER_IDS.length} filtre`} <ChevronDown />
+              title={t.images.poolTitle}>
+              <SlidersHorizontal /> {pool.length === ALL_FILTER_IDS.length ? t.images.allFilters : t.images.someFilters(pool.length, ALL_FILTER_IDS.length)} <ChevronDown />
             </button>
           </div>
         </div>
         {pickOpen && (
           <div className="random-panel">
             <div className="random-head">
-              <b>Filtre som kan bli valgt tilfeldig</b>
+              <b>{t.images.poolHeading}</b>
               <span className="spacer" />
-              <button className="ghost" onClick={() => setPool(ALL_FILTER_IDS)}>Alle</button>
-              <button className="ghost" onClick={() => setPickOpen(false)}>Ferdig</button>
+              <button className="ghost" onClick={() => setPool(ALL_FILTER_IDS)}>{t.images.all}</button>
+              <button className="ghost" onClick={() => setPickOpen(false)}>{t.common.done}</button>
             </div>
-            <p className="help">Gjelder «Tilfeldig alle» og nye bilder du legger til. Du kan fortsatt velge et hvilket som helst filter for enkeltbilder.</p>
+            <p className="help">{t.images.poolHelp}</p>
             {FILTER_GROUPS.map((grp) => (
-              <div key={grp.label} className="random-row">
-                <span className="random-label">{grp.label}</span>
+              <div key={grp.key} className="random-row">
+                <span className="random-label">{t.filterGroups[grp.key]}</span>
                 <div className="chips">
                   {grp.ids.map((id) => {
                     const on = pool.includes(id);
                     return (
-                      <button key={id} className={on ? 'on' : ''} title={on && pool.length === 1 ? 'Minst ett filter må være med' : ''}
+                      <button key={id} className={on ? 'on' : ''} title={on && pool.length === 1 ? t.images.atLeastOne : ''}
                         onClick={() => setPool(on ? pool.filter((x) => x !== id) : [...pool, id])}>
-                        {on && <Check />}{filterLabel(id)}
+                        {on && <Check />}{t.filters[id]}
                       </button>
                     );
                   })}
@@ -140,11 +142,11 @@ export function ImagesTab({ game, update }: { game: GameFile; update: Update }) 
             ))}
           </div>
         )}
-        {busy && <p className="muted">Kopierer bilder…</p>}
+        {busy && <p className="muted">{t.images.copying}</p>}
         {!game.images.length && !busy && (
           <div className="empty">
             <div><ImagePlus /></div>
-            <p>Ingen bilder ennå. Legg til bilder eller en hel mappe – eller dra dem inn hit.</p>
+            <p>{t.images.empty}</p>
           </div>
         )}
         <ol className="image-rows">
@@ -178,18 +180,18 @@ export function ImagesTab({ game, update }: { game: GameFile; update: Update }) 
               <span className="name" title={img.name}>{img.name}</span>
               <select value={img.filter} onClick={(e) => e.stopPropagation()}
                 onChange={(e) => setImage(img.id, { filter: e.target.value as FilterId })}>
-                {FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+                {FILTERS.map((f) => <option key={f.id} value={f.id}>{t.filters[f.id]}</option>)}
               </select>
               {SEEDED_FILTERS.includes(img.filter) ? (
-                <button title="Ny tilfeldig variant (samme filter)" onClick={(e) => { e.stopPropagation(); setImage(img.id, { seed: newSeed() }); }}><Dices /></button>
+                <button title={t.images.newVariantTitle} onClick={(e) => { e.stopPropagation(); setImage(img.id, { seed: newSeed() }); }}><Dices /></button>
               ) : TUNABLE_FILTERS.includes(img.filter) ? (
-                <button title="Juster for hånd" onClick={(e) => { e.stopPropagation(); setSelected(img.id); setTuning(img.id); }}><Crosshair /></button>
+                <button title={t.images.tuneTitle} onClick={(e) => { e.stopPropagation(); setSelected(img.id); setTuning(img.id); }}><Crosshair /></button>
               ) : (
                 <span className="row-gap" />
               )}
-              <button title="Flytt opp" disabled={i === 0} onClick={(e) => { e.stopPropagation(); move(img.id, i - 1); }}><ChevronUp /></button>
-              <button title="Flytt ned" disabled={i === game.images.length - 1} onClick={(e) => { e.stopPropagation(); move(img.id, i + 1); }}><ChevronDown /></button>
-              <button title="Fjern bildet" className="danger" onClick={(e) => { e.stopPropagation(); remove(img); }}><Trash2 /></button>
+              <button title={t.images.moveUp} disabled={i === 0} onClick={(e) => { e.stopPropagation(); move(img.id, i - 1); }}><ChevronUp /></button>
+              <button title={t.images.moveDown} disabled={i === game.images.length - 1} onClick={(e) => { e.stopPropagation(); move(img.id, i + 1); }}><ChevronDown /></button>
+              <button title={t.images.remove} className="danger" onClick={(e) => { e.stopPropagation(); remove(img); }}><Trash2 /></button>
             </li>
           ))}
         </ol>
@@ -222,9 +224,10 @@ function Preview({
   onTune: () => void;
 }) {
   const [step, setStep] = useState(0);
+  const t = useT();
   return (
     <aside className="preview">
-      <h3>Bilde {index + 1}: {filterLabel(img.filter)}</h3>
+      <h3>{t.images.previewTitle(index + 1, t.filters[img.filter])}</h3>
       <div className="preview-stage">
         <StepCanvas url={mediaUrl(img.file)!} filter={img.filter} seed={img.seed} focus={img.focus} zoomStart={img.zoomStart} step={step} steps={steps}
           cover={cover} maxW={960} maxH={720} className="preview-canvas" />
@@ -233,20 +236,20 @@ function Preview({
         <button onClick={() => setStep((s) => Math.max(0, s - 1))}><ChevronLeft /></button>
         <input type="range" min={0} max={steps} value={step} onChange={(e) => setStep(Number(e.target.value))} />
         <button onClick={() => setStep((s) => Math.min(steps, s + 1))}><ChevronRight /></button>
-        <b>{step >= steps ? 'Fasit' : `Steg ${step + 1}/${steps}`}</b>
+        <b>{step >= steps ? t.common.answer : t.common.stepOf(step + 1, steps)}</b>
       </div>
       <div className="filter-grid">
         {FILTERS.map((f) => (
-          <button key={f.id} className={f.id === img.filter ? 'on' : ''} onClick={() => { onFilter(f.id); setStep(0); }}>{f.label}</button>
+          <button key={f.id} className={f.id === img.filter ? 'on' : ''} onClick={() => { onFilter(f.id); setStep(0); }}>{t.filters[f.id]}</button>
         ))}
       </div>
       <div className="row">
         {SEEDED_FILTERS.includes(img.filter) && (
-          <button onClick={() => { onReseed(); setStep(0); }}><Dices /> Ny variant av «{filterLabel(img.filter)}»</button>
+          <button onClick={() => { onReseed(); setStep(0); }}><Dices /> {t.images.newVariant(t.filters[img.filter])}</button>
         )}
         {TUNABLE_FILTERS.includes(img.filter) && (
           <button className="primary" onClick={onTune}>
-            <Crosshair /> Juster «{filterLabel(img.filter)}» for hånd{img.focus || img.zoomStart != null ? ' (justert)' : ''}
+            <Crosshair /> {t.images.tune(t.filters[img.filter], !!(img.focus || img.zoomStart != null))}
           </button>
         )}
       </div>

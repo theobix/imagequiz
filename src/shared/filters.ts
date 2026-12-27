@@ -25,23 +25,24 @@ export type FilterId =
   | 'spotlights'
   | 'stripes';
 
-export const FILTERS: { id: FilterId; label: string }[] = [
-  { id: 'squares', label: 'Ruter' },
-  { id: 'triangles', label: 'Trekanter' },
-  { id: 'hexagons', label: 'Sekskanter' },
-  { id: 'shards', label: 'Glasskår' },
-  { id: 'diamonds', label: 'Diamanter' },
-  { id: 'circles', label: 'Sirkler' },
-  { id: 'blur', label: 'Uskarp' },
-  { id: 'dark', label: 'Mørke' },
-  { id: 'pattern', label: 'Turing-mønster' },
-  { id: 'pixelate', label: 'Piksler' },
-  { id: 'noise', label: 'TV-støy' },
-  { id: 'sketch', label: 'Skisse' },
-  { id: 'swirl', label: 'Virvel' },
-  { id: 'zoom', label: 'Zoom' },
-  { id: 'spotlights', label: 'Lyskjegler' },
-  { id: 'stripes', label: 'Persienner' },
+/** All effects, in the order the pickers show them. Their names are in the pages' dictionaries. */
+export const FILTERS: { id: FilterId }[] = [
+  { id: 'squares' },
+  { id: 'triangles' },
+  { id: 'hexagons' },
+  { id: 'shards' },
+  { id: 'diamonds' },
+  { id: 'circles' },
+  { id: 'blur' },
+  { id: 'dark' },
+  { id: 'pattern' },
+  { id: 'pixelate' },
+  { id: 'noise' },
+  { id: 'sketch' },
+  { id: 'swirl' },
+  { id: 'zoom' },
+  { id: 'spotlights' },
+  { id: 'stripes' },
 ];
 
 /** Squares, hexagons, triangles and shards count as one type of effect. */
@@ -58,11 +59,12 @@ export const DEFAULT_ZOOM_START = 0.045;
 export const ALL_FILTER_IDS: FilterId[] = FILTERS.map((f) => f.id);
 
 /** The effects grouped the way the console shows them. */
-export const FILTER_GROUPS: { label: string; ids: FilterId[] }[] = [
-  { label: 'Dekker', ids: ['squares', 'triangles', 'hexagons', 'shards', 'diamonds', 'circles'] },
-  { label: 'Filtre', ids: ['blur', 'dark', 'pattern', 'pixelate', 'noise', 'sketch'] },
-  { label: 'Geometri', ids: ['swirl', 'zoom'] },
-  { label: 'Vinduer', ids: ['spotlights', 'stripes'] },
+export type FilterGroup = 'covers' | 'filters' | 'geometry' | 'windows';
+export const FILTER_GROUPS: { key: FilterGroup; ids: FilterId[] }[] = [
+  { key: 'covers', ids: ['squares', 'triangles', 'hexagons', 'shards', 'diamonds', 'circles'] },
+  { key: 'filters', ids: ['blur', 'dark', 'pattern', 'pixelate', 'noise', 'sketch'] },
+  { key: 'geometry', ids: ['swirl', 'zoom'] },
+  { key: 'windows', ids: ['spotlights', 'stripes'] },
 ];
 
 /**
@@ -87,6 +89,3 @@ export function randomFilters(count: number, prev?: FilterId | null, allowed?: F
   return out;
 }
 
-export function filterLabel(id: FilterId): string {
-  return FILTERS.find((f) => f.id === id)?.label ?? id;
-}

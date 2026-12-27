@@ -8,6 +8,8 @@ import path from 'path';
 import { Server, Socket } from 'socket.io';
 import type { Character, GameFile } from '../shared/game';
 import { MAX_CHARACTERS, pointsFor, sanitizeCharacter, uid } from '../shared/game';
+import { DEFAULT_LANG, type Lang } from '../shared/lang';
+import { tm } from './i18n';
 import { BODIES, HEADWEAR, ITEMS } from '../shared/avatar-parts';
 import { CharacterSaveResult, ClientToServer, PORT, PublicGame, ServerToClient, SessionState, Slide } from '../shared/protocol';
 import { loadTls } from './tls';
@@ -53,21 +55,18 @@ export interface GameServer {
   stopPresentation(): void;
   /** How phones' face photos get their AI cutout (the PC app runs the model; null = not available). */
   setSegmenter(fn: Segmenter | null): void;
+  /** The app's language; every page (console, projector, phones) follows it. */
+  setLang(lang: Lang): void;
 }
 
 /** Image data URL in → { mask PNG data URL (same size), box } or null if no head was found. */
 export type Segmenter = (dataUrl: string) => Promise<{ mask: string; box: { top: number; bottom: number; cx: number } } | null>;
 
-/** Requests from this PC itself (console, presentation, hidden cutout window). */
-function fromThisPc(addr: string | undefined): boolean {
-  return addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
-}
-
 /**
- * Starts the game server. Phones use HTTPS (with a self-signed certificate kept in `certDir`),
- * because browsers only give a page the camera on a secure page. One port serves both:
- * encrypted connections go to HTTPS; plain http from this PC is served as-is (localhost already
- * counts as secure), and plain http from a phone is redirected to https.
+ * Starts the game server. One port serves both plain http and HTTPS (self-signed certificate
+ * kept in `certDir`). Phones join over plain http (the QR code), so they never see a certificate
+ * warning; there they take photos with their own camera app. HTTPS is still there for anyone who
+ * wants the live camera view, since browsers only allow it on a secure page.
  */
 export async function startServer(certDir: string, port = Number(process.env.GAME_PORT) || PORT): Promise<GameServer> {
   const tls = await loadTls(certDir);
@@ -87,23 +86,12 @@ export async function startServer(certDir: string, port = Number(process.env.GAM
   );
   // Socket.IO and the pages live on `main`; the plain-http side hands requests to it (or redirects).
   const main = tls ? https.createServer({ key: tls.key, cert: tls.cert }, app) : http.createServer(app);
-  const plain = tls
-    ? http.createServer((req, res) => {
-        if (fromThisPc(req.socket.remoteAddress)) {
-          main.emit('request', req, res);
-        } else {
-          res.writeHead(301, { Location: `https://${req.headers.host ?? `${getLanIp()}:${port}`}${req.url ?? '/'}` });
-          res.end();
-        }
-      })
-    : null;
-  plain?.on('upgrade', (req, sock, head) => {
-    if (fromThisPc(req.socket.remoteAddress)) main.emit('upgrade', req, sock, head);
-    else sock.destroy();
-  });
+  const plain = tls ? http.createServer((req, res) => main.emit('request', req, res)) : null;
+  plain?.on('upgrade', (req, sock, head) => main.emit('upgrade', req, sock, head));
   const io = new Server<ClientToServer, ServerToClient>(main);
 
   const state: SessionState = {
+    lang: DEFAULT_LANG,
     presenting: false,
     game: null,
     slide: { kind: 'title' },
@@ -122,7 +110,7 @@ export async function startServer(certDir: string, port = Number(process.env.GAM
     fastForward: false,
     showQr: false,
     showScores: true,
-    joinUrl: `${tls ? 'https' : 'http'}://${getLanIp()}:${port}/`,
+    joinUrl: `http://${getLanIp()}:${port}/`,
   };
 
   /** characterId -> clientId of the phone holding it */
@@ -143,10 +131,10 @@ export async function startServer(certDir: string, port = Number(process.env.GAM
   let segmentQueue: Promise<unknown> = Promise.resolve();
   app.post('/api/segment', express.json({ limit: '6mb' }), async (req, res) => {
     const { clientId, dataUrl } = (req.body ?? {}) as { clientId?: unknown; dataUrl?: unknown };
-    if (!segmenter) return res.status(503).json({ error: 'AI-utklipp er ikke tilgjengelig.' });
-    if (!canCreate()) return res.status(403).json({ error: 'Spillet tillater ikke egne figurer nå.' });
-    if (typeof clientId !== 'string' || !isConnected(clientId)) return res.status(403).json({ error: 'Ikke koblet til spillet.' });
-    if (typeof dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(dataUrl)) return res.status(400).json({ error: 'Ugyldig bilde.' });
+    if (!segmenter) return res.status(503).json({ error: tm().segmentUnavailable });
+    if (!canCreate()) return res.status(403).json({ error: tm().noOwnCharacters });
+    if (typeof clientId !== 'string' || !isConnected(clientId)) return res.status(403).json({ error: tm().notConnected });
+    if (typeof dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(dataUrl)) return res.status(400).json({ error: tm().badImage });
     // One at a time: the model runs in a single hidden window.
     const run = segmentQueue.then(() => segmenter!(dataUrl));
     segmentQueue = run.catch(() => {});
@@ -155,21 +143,21 @@ export async function startServer(certDir: string, port = Number(process.env.GAM
       res.json({ result });
     } catch (e) {
       console.warn('segment failed', e);
-      res.status(500).json({ error: 'AI-utklipp feilet.' });
+      res.status(500).json({ error: tm().segmentFailed });
     }
   });
 
   // Face photos from phones (512 px PNG data URL, made by the face editor on the phone).
   app.post('/api/face', express.json({ limit: '3mb' }), (req, res) => {
     const { clientId, dataUrl } = (req.body ?? {}) as { clientId?: unknown; dataUrl?: unknown };
-    if (!canCreate()) return res.status(403).json({ error: 'Spillet tillater ikke egne figurer nå.' });
-    if (typeof clientId !== 'string' || !isConnected(clientId)) return res.status(403).json({ error: 'Ikke koblet til spillet.' });
-    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) return res.status(400).json({ error: 'Ugyldig bilde.' });
+    if (!canCreate()) return res.status(403).json({ error: tm().noOwnCharacters });
+    if (typeof clientId !== 'string' || !isConnected(clientId)) return res.status(403).json({ error: tm().notConnected });
+    if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png;base64,')) return res.status(400).json({ error: tm().badImage });
     const mine = uploads.get(clientId) ?? new Set<string>();
     if (mine.size >= MAX_UPLOADS) return res.status(429).json({ error: 'For mange bilder.' });
     const buf = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
     // Must really be a PNG.
-    if (buf.length < 100 || buf.readUInt32BE(0) !== 0x89504e47) return res.status(400).json({ error: 'Ugyldig bilde.' });
+    if (buf.length < 100 || buf.readUInt32BE(0) !== 0x89504e47) return res.status(400).json({ error: tm().badImage });
     const rel = `faces/p-${uid('f').slice(1)}.png`;
     fs.mkdirSync(path.join(gameDir!, 'faces'), { recursive: true });
     fs.writeFileSync(path.join(gameDir!, rel), buf);
@@ -412,28 +400,28 @@ export async function startServer(certDir: string, port = Number(process.env.GAM
   /** A phone creates a character, or edits the one it created. */
   function saveCharacter(clientId: string, id: string | undefined, input: unknown): CharacterSaveResult {
     const g = game();
-    if (!g || !canCreate()) return { ok: false, error: 'Spillet tillater ikke egne figurer nå.' };
+    if (!g || !canCreate()) return { ok: false, error: tm().noOwnCharacters };
     const clean = sanitizeCharacter(input, PART_IDS);
-    if (!clean) return { ok: false, error: 'Figuren mangler navn eller har ugyldige valg.' };
+    if (!clean) return { ok: false, error: tm().badCharacter };
     if (clean.face && !uploads.get(clientId)?.has(clean.face)) {
       // Keeping the face it already had is fine when editing.
       const existing = id ? g.characters.find((c) => c.id === id)?.face : null;
-      if (clean.face !== existing) return { ok: false, error: 'Ukjent ansiktsbilde.' };
+      if (clean.face !== existing) return { ok: false, error: tm().unknownFace };
     }
     if (g.characters.some((c) => c.id !== id && c.name.toLowerCase() === clean.name.toLowerCase())) {
-      return { ok: false, error: 'Navnet er allerede i bruk.' };
+      return { ok: false, error: tm().nameTaken };
     }
     let characters: Character[];
     let charId: string;
     if (id) {
       if (creators.get(id) !== clientId || !g.characters.some((c) => c.id === id)) {
-        return { ok: false, error: 'Du kan bare endre din egen figur.' };
+        return { ok: false, error: tm().onlyOwn };
       }
       charId = id;
       characters = g.characters.map((c) => (c.id === id ? { ...clean, id } : c));
     } else {
-      if (g.characters.length >= MAX_CHARACTERS) return { ok: false, error: `Det er allerede ${MAX_CHARACTERS} figurer.` };
-      if ([...creators.values()].includes(clientId)) return { ok: false, error: 'Du har allerede laget en figur.' };
+      if (g.characters.length >= MAX_CHARACTERS) return { ok: false, error: tm().tooMany(MAX_CHARACTERS) };
+      if ([...creators.values()].includes(clientId)) return { ok: false, error: tm().alreadyMade };
       charId = uid('c');
       characters = [...g.characters, { ...clean, id: charId }];
       creators.set(charId, clientId);
@@ -612,6 +600,11 @@ export async function startServer(certDir: string, port = Number(process.env.GAM
     },
     setSegmenter(fn) {
       segmenter = fn;
+    },
+    setLang(lang) {
+      if (state.lang === lang) return;
+      state.lang = lang;
+      broadcast();
     },
     stopPresentation() {
       stopAll();

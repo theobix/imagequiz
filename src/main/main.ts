@@ -1,4 +1,7 @@
+import { currentLang, loadLang, onLangChange, setLang, tm } from './i18n';
+import type { Lang } from '../shared/lang';
 import { app, BrowserWindow, dialog, ipcMain, screen, session, Display } from 'electron';
+import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { startServer, GameServer } from './server';
@@ -9,7 +12,8 @@ import { PORT } from '../shared/protocol';
 const BASE = `http://localhost:${PORT}`;
 
 // App data (working copies, recent list) in %APPDATA%\\Bildequiz.
-app.setName('Bildequiz');
+app.setName('Imagequiz');
+// The data folder keeps its first name, so recent quizzes and settings from earlier versions are still found.
 app.setPath('userData', path.join(app.getPath('appData'), 'Bildequiz'));
 
 // The presentation plays sound without a click.
@@ -27,6 +31,46 @@ function projectorDisplay(): Display {
   return screen.getAllDisplays().find((d) => d.id !== primary.id) ?? primary;
 }
 
+// ------------------------------------------------------------- projector screen (Windows)
+// Like PowerPoint: when the projector is connected but mirrors the PC screen (or only one screen
+// is on), switch Windows to "Extend" (Win+P) for the presentation, and back to "Duplicate" after.
+
+const displaySwitch = () => path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'DisplaySwitch.exe');
+/** We switched to Extend for this presentation, so switch back when it ends. */
+let extendedByUs = false;
+/** Extend found no second screen: don't wait for it again until a screen is plugged in or out. */
+let noSecondScreen = false;
+screen.on('display-added', () => (noSecondScreen = false));
+screen.on('display-removed', () => (noSecondScreen = false));
+
+function extendDisplays(): Promise<void> {
+  if (process.platform !== 'win32' || noSecondScreen || screen.getAllDisplays().length > 1 || !fs.existsSync(displaySwitch())) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      screen.off('display-added', added);
+      if (screen.getAllDisplays().length > 1) extendedByUs = true;
+      else noSecondScreen = true; // nothing to extend to (a laptop on its own)
+      resolve();
+    };
+    const added = () => setTimeout(done, 700); // let Windows finish arranging the screens
+    const timer = setTimeout(done, 3000);
+    screen.on('display-added', added);
+    execFile(displaySwitch(), ['/extend'], () => {});
+  });
+}
+
+function restoreDisplays() {
+  if (!extendedByUs) return;
+  extendedByUs = false;
+  execFile(displaySwitch(), ['/clone'], () => {});
+}
+
+/** Window and taskbar icon: logo A (assets/icon.ico, made from src/web/public/icon.svg). */
+const ICON = path.join(app.getAppPath(), 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+
 function createConsole() {
   const { workArea } = screen.getPrimaryDisplay();
   consoleWin = new BrowserWindow({
@@ -34,7 +78,8 @@ function createConsole() {
     height: Math.min(900, workArea.height - 40),
     x: workArea.x + 20,
     y: workArea.y + 20,
-    title: 'Bildequiz',
+    title: tm().appName,
+    icon: ICON,
     backgroundColor: '#14161f',
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
@@ -75,10 +120,10 @@ async function segmentForPhone(dataUrl: string) {
 async function confirmEndPresentation(parent: BrowserWindow | null): Promise<boolean> {
   const opts = {
     type: 'warning' as const,
-    title: 'Avslutte presentasjonen?',
-    message: 'Avslutte presentasjonen?',
-    detail: 'Alle poeng fra denne runden går tapt. Poeng lagres ikke.',
-    buttons: ['Avslutt og nullstill poeng', 'Fortsett presentasjonen'],
+    title: tm().endTitle,
+    message: tm().endTitle,
+    detail: tm().endDetail,
+    buttons: [tm().endConfirm, tm().endKeep],
     defaultId: 1,
     cancelId: 1,
     noLink: true,
@@ -87,11 +132,13 @@ async function confirmEndPresentation(parent: BrowserWindow | null): Promise<boo
   return r.response === 0;
 }
 
-function openPresentation() {
+async function openPresentation() {
   if (presentWin && !presentWin.isDestroyed()) {
     presentWin.focus();
     return;
   }
+  await extendDisplays();
+  if (presentWin && !presentWin.isDestroyed()) return; // started twice while waiting
   const display = projectorDisplay();
   const separate = display.id !== screen.getPrimaryDisplay().id;
   presentWin = new BrowserWindow({
@@ -99,7 +146,8 @@ function openPresentation() {
     frame: false,
     fullscreen: separate,
     backgroundColor: '#000000',
-    title: 'Bildequiz – Presentasjon',
+    title: tm().presentationTitle,
+    icon: ICON,
     webPreferences: { backgroundThrottling: false },
   });
   presentWin.setMenu(null);
@@ -126,6 +174,7 @@ function openPresentation() {
   });
   presentWin.on('closed', () => {
     presentWin = null;
+    restoreDisplays();
     server.stopPresentation();
     consoleWin?.webContents.send('present:stopped');
   });
@@ -133,9 +182,9 @@ function openPresentation() {
 
 function updateTitle() {
   if (!consoleWin || consoleWin.isDestroyed()) return;
-  if (!current) return consoleWin.setTitle('Bildequiz');
-  const name = current.file ? path.basename(current.file) : `${current.game.title} (ikke lagret)`;
-  consoleWin.setTitle(`${current.dirty ? '• ' : ''}${name} – Bildequiz`);
+  if (!current) return consoleWin.setTitle(tm().appName);
+  const name = current.file ? path.basename(current.file) : `${current.game.title} (${tm().notSaved})`;
+  consoleWin.setTitle(`${current.dirty ? '• ' : ''}${name} – ${tm().appName}`);
 }
 
 function setCurrent(loaded: LoadedGame | null) {
@@ -145,7 +194,7 @@ function setCurrent(loaded: LoadedGame | null) {
   return loaded;
 }
 
-const fileFilters = [{ name: 'Bildequiz', extensions: [GAME_EXT] }];
+const fileFilters = () => [{ name: tm().fileType, extensions: [GAME_EXT] }];
 
 /** Write the open game to its file (asking where, the first time or for "Lagre som"). */
 async function saveToFile(saveAs: boolean): Promise<boolean> {
@@ -153,9 +202,9 @@ async function saveToFile(saveAs: boolean): Promise<boolean> {
   let file = current.file;
   if (saveAs || !file) {
     const r = await dialog.showSaveDialog(consoleWin!, {
-      title: saveAs ? 'Lagre som' : 'Lagre spillet',
+      title: saveAs ? tm().saveAs : tm().saveGame,
       defaultPath: file ?? path.join(app.getPath('documents'), storage.suggestedFileName(current.game.title)),
-      filters: fileFilters,
+      filters: fileFilters(),
     });
     if (r.canceled || !r.filePath) return false;
     file = r.filePath.toLowerCase().endsWith(`.${GAME_EXT}`) ? r.filePath : `${r.filePath}.${GAME_EXT}`;
@@ -163,7 +212,7 @@ async function saveToFile(saveAs: boolean): Promise<boolean> {
   try {
     await storage.saveGameFile(current.dir, current.game, file);
   } catch (e) {
-    dialog.showErrorBox('Kunne ikke lagre', String((e as Error)?.message ?? e));
+    dialog.showErrorBox(tm().couldNotSave, String((e as Error)?.message ?? e));
     return false;
   }
   current = { ...current, file, dirty: false };
@@ -177,18 +226,19 @@ async function confirmClose(): Promise<boolean> {
   const never = !current.file;
   const r = await dialog.showMessageBox(consoleWin!, {
     type: 'question',
-    title: 'Ulagrede endringer',
-    message: `Vil du lagre endringene i «${current.game.title}»?`,
-    detail: never
-      ? 'Spillet er ikke lagret ennå. Velger du «Ikke lagre», forsvinner det.'
-      : 'Velger du «Ikke lagre», går endringene siden sist du lagret tapt.',
-    buttons: ['Lagre', 'Ikke lagre', 'Avbryt'],
+    title: tm().unsavedChanges,
+    message: tm().askSave(current.game.title),
+    detail: never ? tm().askSaveNew : tm().askSaveExisting,
+    buttons: [tm().save, never ? tm().notNow : tm().dontSave, tm().cancel],
     defaultId: 0,
     cancelId: 2,
     noLink: true,
   });
   if (r.response === 2) return false;
   if (r.response === 0) return saveToFile(false);
+  // A game that was never saved stays in the start screen's "unsaved" list (its working
+  // copy is kept); for a saved file, "Don't save" throws the changes away.
+  if (never) return true;
   current = { ...current, dirty: false };
   return true;
 }
@@ -203,7 +253,7 @@ function closeCurrent() {
 async function openFile(file: string): Promise<LoadedGame | null> {
   if (path.basename(file).toLowerCase() === 'game.json') return setCurrent(storage.importGameFolder(path.dirname(file)));
   if (!fs.existsSync(file)) {
-    dialog.showErrorBox('Fant ikke filen', `${file}\n\nDen er kanskje flyttet eller slettet. Den fjernes fra listen.`);
+    dialog.showErrorBox(tm().fileMissing, `${file}\n\n${tm().fileMissingDetail}`);
     storage.removeRecent(file);
     return null;
   }
@@ -211,10 +261,10 @@ async function openFile(file: string): Promise<LoadedGame | null> {
   if (dirty) {
     const r = await dialog.showMessageBox(consoleWin!, {
       type: 'question',
-      title: 'Ulagrede endringer',
-      message: `Det finnes endringer i «${path.basename(file)}» som aldri ble lagret.`,
-      detail: 'Vil du fortsette der du slapp, eller åpne filen slik den sist ble lagret?',
-      buttons: ['Fortsett med endringene', 'Åpne lagret fil', 'Avbryt'],
+      title: tm().unsavedChanges,
+      message: tm().recoverMessage(path.basename(file)),
+      detail: tm().recoverDetail,
+      buttons: [tm().continueWithChanges, tm().openSaved, tm().cancel],
       defaultId: 0,
       cancelId: 2,
       noLink: true,
@@ -226,7 +276,7 @@ async function openFile(file: string): Promise<LoadedGame | null> {
   try {
     return setCurrent(storage.openGameFile(file));
   } catch (e) {
-    dialog.showErrorBox('Kunne ikke åpne', `${file}\n\n${(e as Error)?.message ?? e}`);
+    dialog.showErrorBox(tm().couldNotOpen, `${file}\n\n${(e as Error)?.message ?? e}`);
     return null;
   }
 }
@@ -239,9 +289,9 @@ function registerIpc() {
   ipcMain.handle('games:discard', async (_e, dir: string) => {
     const r = await dialog.showMessageBox(consoleWin!, {
       type: 'warning',
-      message: 'Forkaste de ulagrede endringene?',
-      detail: 'Dette kan ikke angres.',
-      buttons: ['Forkast', 'Avbryt'],
+      message: tm().discardMessage,
+      detail: tm().discardDetail,
+      buttons: [tm().discard, tm().cancel],
       defaultId: 1,
       cancelId: 1,
       noLink: true,
@@ -254,10 +304,10 @@ function registerIpc() {
   ipcMain.handle('games:open', async (_e, file?: string) => {
     if (!file) {
       const r = await dialog.showOpenDialog(consoleWin!, {
-        title: 'Åpne bildequiz',
+        title: tm().openQuiz,
         defaultPath: app.getPath('documents'),
         properties: ['openFile'],
-        filters: [...fileFilters, { name: 'Gammelt spill (game.json)', extensions: ['json'] }],
+        filters: [...fileFilters(), { name: tm().oldGameFile, extensions: ['json'] }],
       });
       if (r.canceled || !r.filePaths[0]) return null;
       file = r.filePaths[0];
@@ -290,16 +340,16 @@ function registerIpc() {
   ipcMain.handle('images:importFiles', async () => {
     if (!current) return [];
     const r = await dialog.showOpenDialog(consoleWin!, {
-      title: 'Legg til bilder',
+      title: tm().addImages,
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'Bilder', extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }],
+      filters: [{ name: tm().imagesFilter, extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'] }],
     });
     return r.canceled ? [] : storage.importImages(current.dir, storage.collectImages(r.filePaths));
   });
   ipcMain.handle('images:importFolder', async () => {
     if (!current) return [];
     const r = await dialog.showOpenDialog(consoleWin!, {
-      title: 'Legg til mappe(r) med bilder',
+      title: tm().addFolders,
       properties: ['openDirectory', 'multiSelections'],
     });
     return r.canceled ? [] : storage.importImages(current.dir, storage.collectImages(r.filePaths));
@@ -312,13 +362,13 @@ function registerIpc() {
     current ? storage.saveFace(current.dir, characterId, dataUrl) : null,
   );
 
-  ipcMain.handle('present:start', (_e, game: GameFile) => {
+  ipcMain.handle('present:start', async (_e, game: GameFile) => {
     if (!current) return false;
     current.game = game;
     storage.saveWork(current.dir, game);
     // Characters made on phones and the scores only last for this presentation.
     server.startPresentation(game);
-    openPresentation();
+    await openPresentation();
     return true;
   });
   /** End the presentation (after the "points will be lost" question). Null if the user cancelled. */
@@ -334,11 +384,20 @@ function registerIpc() {
   });
   ipcMain.handle('present:focus', () => presentWin?.focus());
   ipcMain.handle('server:joinUrl', () => server.joinUrl);
+  ipcMain.handle('lang:get', () => currentLang());
+  ipcMain.handle('lang:set', (_e, lang: Lang) => setLang(lang));
 }
 
 app.whenReady().then(async () => {
   storage.setDataDir(app.getPath('userData'));
+  loadLang(app.getPath('userData'));
   server = await startServer(app.getPath('userData'));
+  server.setLang(currentLang());
+  onLangChange((l) => {
+    server.setLang(l);
+    updateTitle();
+    if (presentWin && !presentWin.isDestroyed()) presentWin.setTitle(tm().presentationTitle);
+  });
 
   // Webcam for taking face photos in the console.
   session.defaultSession.setPermissionRequestHandler((_wc, permission, cb) => cb(permission === 'media'));

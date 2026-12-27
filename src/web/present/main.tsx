@@ -1,4 +1,4 @@
-import { ChevronRight, CircleCheck, Crown, Pause, Play, Smartphone } from 'lucide-react';
+import { ChevronRight, CircleCheck, Crown, LoaderCircle, Pause, Play, Smartphone } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
@@ -12,9 +12,25 @@ import { StepCanvas, getSource } from '../components/StepCanvas';
 import { renderStep } from '../filters/engine';
 
 const scratch = document.createElement('canvas');
+
+type SlideImage = PublicGame['images'][number];
+
+/**
+ * Prepare a step ahead of time: decode the photo (cached, see getSource) and run the effect
+ * once, which fills the effect's own caches (noise maps, Turing patterns). Then showing it later
+ * is instant.
+ */
+function warm(im: SlideImage | undefined, step: number, steps: number, cover: Theme['cover']) {
+  if (!im || step > steps) return Promise.resolve();
+  return getSource(mediaUrl(im.file)!, 1920, 1080)
+    .then((s) => renderStep(s, { filter: im.filter, seed: im.seed, focus: im.focus, zoomStart: im.zoomStart, step, steps, cover }, scratch))
+    .catch(() => {});
+}
 import { theme as getTheme, Theme } from '../themes';
 import { BuzzBurst } from './BuzzBurst';
 import { playBuzzSound, playTick } from './sound';
+import { useT } from '../lib/i18n';
+import { Rich } from '../components/Rich';
 import './present.css';
 import '../lib/icons.css';
 
@@ -64,6 +80,18 @@ function Tree({ side }: { side: 'left' | 'right' }) {
 
 function TitleSlide({ game, state, theme }: { game: PublicGame; state: SessionState; theme: Theme }) {
   const qr = useQr(state.joinUrl, theme.cardTo);
+  const t = useT();
+  // The first images get ready while everyone is joining.
+  const steps = game.settings.stepsPerImage;
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      for (let i = 0; i < 2 && alive; i++) await warm(game.images[i], 0, steps, theme.cover);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [game.images, steps, theme]);
   return (
     <div className="title-slide">
       <div className="sunburst" />
@@ -71,18 +99,18 @@ function TitleSlide({ game, state, theme }: { game: PublicGame; state: SessionSt
       {theme.trees && <Tree side="right" />}
       <div className="title-row">
         <div className="title-card">
-          <h1>{game.title || 'Bildequiz'}</h1>
+          <h1>{game.title || t.common.appName}</h1>
           {game.subtitle && <h2>{game.subtitle}</h2>}
         </div>
         <div className="title-qr">
-          <div className="qr-title">Bli med med mobilen <Smartphone /></div>
+          <div className="qr-title">{t.projector.join} <Smartphone /></div>
           {qr && <img src={qr} alt="" />}
           <div className="qr-url">{shortUrl(state.joinUrl)}</div>
           {state.joinUrl.startsWith('https') && (
             // The PC's own certificate: phones warn the first time.
             <div className="qr-help">
-              Står det <b>«Tilkoblingen er ikke privat»</b>?<br />
-              Trykk <b>Avansert</b> og så <b>Fortsett</b>. Det er trygt – det er bare denne PC-en.
+              <Rich text={t.projector.certQ} /><br />
+              <Rich text={t.projector.certA} />
             </div>
           )}
         </div>
@@ -95,40 +123,63 @@ function ImageSlide({ game, state, theme }: { game: PublicGame; state: SessionSt
   const slide = state.slide as Extract<SessionState['slide'], { kind: 'image' }>;
   const img = game.images[slide.index];
   const steps = game.settings.stepsPerImage;
-  // Prepare the next step and the next image early (decode + slow effects like Turing), so switching is instant.
+  // Prepare the next step and the next two images early (decode + slow effects like Turing),
+  // so switching is instant. One at a time, after the current step has had time to draw.
   useEffect(() => {
-    const warm = (im: typeof img | undefined, step: number) => {
-      if (!im || step >= steps) return;
-      void getSource(mediaUrl(im.file)!, 1920, 1080)
-        .then((s) => renderStep(s, { filter: im.filter, seed: im.seed, focus: im.focus, zoomStart: im.zoomStart, step, steps, cover: theme.cover }, scratch))
-        .catch(() => {});
+    let alive = true;
+    const t = window.setTimeout(async () => {
+      if (slide.step < steps) await warm(game.images[slide.index], slide.step + 1, steps, theme.cover);
+      if (alive) await warm(game.images[slide.index + 1], 0, steps, theme.cover);
+      if (alive) await warm(game.images[slide.index + 2], 0, steps, theme.cover);
+    }, 300);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
     };
-    const t = window.setTimeout(() => {
-      warm(game.images[slide.index], slide.step + 1);
-      warm(game.images[slide.index + 1], 0);
-    }, 400);
-    return () => window.clearTimeout(t);
   }, [slide.index, slide.step, game.images, steps, theme]);
   if (!img) return null;
   const final = slide.step >= steps;
   return (
+    <ImageSlideView img={img} final={final} slide={slide} steps={steps} total={game.images.length} cover={theme.cover} />
+  );
+}
+
+function ImageSlideView({ img, final, slide, steps, total, cover }: {
+  img: PublicGame['images'][number];
+  final: boolean;
+  slide: Extract<SessionState['slide'], { kind: 'image' }>;
+  steps: number;
+  total: number;
+  cover: Theme['cover'];
+}) {
+  const t = useT();
+  return (
     <div className="image-slide">
-      <div className={`photo-box ${final ? 'final' : ''}`} key={img.id}>
-        <StepCanvas url={mediaUrl(img.file)!} filter={img.filter} seed={img.seed} focus={img.focus} zoomStart={img.zoomStart} step={slide.step} steps={steps}
-          cover={theme.cover} className="photo" />
-      </div>
+      <PhotoBox key={img.id} img={img} final={final} step={slide.step} steps={steps} cover={cover} />
       <div className="counter">
-        Bilde {slide.index + 1} / {game.images.length}
+        {t.projector.counter(slide.index + 1, total)}
       </div>
       <div className="steps">
         {Array.from({ length: steps + 1 }, (_, i) => <i key={i} className={i <= slide.step ? 'on' : ''} />)}
       </div>
       {!final && (
-        <button className="final-btn" onClick={() => socket.emit('slide:final')} title="Hopp til fasit (F)">
-          Fasit <ChevronRight />
+        <button className="final-btn" onClick={() => socket.emit('slide:final')} title={`${t.presenter.skipToAnswer} (F)`}>
+          {t.common.answer} <ChevronRight />
         </button>
       )}
-      {final && <div className="final-badge">Fasit</div>}
+      {final && <div className="final-badge">{t.common.answer}</div>}
+    </div>
+  );
+}
+
+/** The photo, with a spinner until its first step has been drawn. */
+function PhotoBox({ img, final, step, steps, cover }: { img: SlideImage; final: boolean; step: number; steps: number; cover: Theme['cover'] }) {
+  const [ready, setReady] = useState(false);
+  return (
+    <div className={`photo-box ${final ? 'final' : ''} ${ready ? '' : 'loading'}`}>
+      <StepCanvas url={mediaUrl(img.file)!} filter={img.filter} seed={img.seed} focus={img.focus} zoomStart={img.zoomStart} step={step} steps={steps}
+        cover={cover} className="photo" onReady={() => setReady(true)} />
+      {!ready && <div className="photo-loading"><LoaderCircle /></div>}
     </div>
   );
 }
@@ -136,10 +187,11 @@ function ImageSlide({ game, state, theme }: { game: PublicGame; state: SessionSt
 function EndSlide({ game, state }: { game: PublicGame; state: SessionState }) {
   const ranked = [...playing(state)].sort((a, b) => (state.scores[b.id] ?? 0) - (state.scores[a.id] ?? 0));
   const best = state.scores[ranked[0]?.id] ?? 0;
+  const t = useT();
   return (
     <div className="end-slide">
       <div className="sunburst" />
-      <h1>Resultater</h1>
+      <h1>{t.presenter.results}</h1>
       <div className="podium">
         {ranked.map((c, i) => {
           const s = state.scores[c.id] ?? 0;
@@ -190,11 +242,12 @@ function AnswerBanner({ character, state, game }: { character: Character; state:
   const now = useNow(true, 100);
   const left = Math.max(0, state.lockUntil - now);
   const total = (game.settings.answerTimerSec ?? 1) * 1000;
+  const t = useT();
   return (
     <div className="answer-banner" style={{ ['--c' as string]: character.color }}>
       <Avatar look={character} crop="head" className="answer-avatar" />
       <div>
-        <div className="answer-name">{character.name} svarer…</div>
+        <div className="answer-name">{t.projector.answering(character.name)}</div>
         {game.settings.answerTimerSec && (
           <div className="answer-bar"><i style={{ width: `${(left / total) * 100}%` }} /></div>
         )}
@@ -241,6 +294,7 @@ function CornerQr({ url, theme }: { url: string; theme: Theme }) {
 
 function App() {
   const { state } = useSession();
+  const t = useT();
   const [burst, setBurst] = useState<{ id: string; key: number } | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const game = state?.game ?? null;
@@ -287,7 +341,7 @@ function App() {
   }, [theme]);
 
   if (!state || !game || !state.presenting) {
-    return <div className="waiting">Venter på at presentasjonen starter…</div>;
+    return <div className="waiting">{t.projector.waiting}</div>;
   }
   const slide = state.slide;
   const locked = state.lockedBy ? game.characters.find((c) => c.id === state.lockedBy) : undefined;
@@ -303,14 +357,14 @@ function App() {
 
       {slide.kind === 'image' && (
         <div className="timers">
-          <Countdown deadline={state.imageDeadline} pausedMs={state.imagePausedMs} total={game.settings.imageTimerSec ?? 0} label="Bildetid" />
+          <Countdown deadline={state.imageDeadline} pausedMs={state.imagePausedMs} total={game.settings.imageTimerSec ?? 0} label={t.settings.imageTime} />
           {(state.autoNextAt > 0 || state.autoPaused) && (
             <div className={`auto-chip ${state.autoPaused ? 'paused' : ''}`}>{state.autoPaused ? <><Pause /> Auto</> : <><Play /> Auto</>}</div>
           )}
         </div>
       )}
       {state.fastForward && (
-        <div className="correct-badge"><CircleCheck /> Riktig!{game.settings.scoring === 'early' && state.awarded ? ` +${state.awarded}` : ''}</div>
+        <div className="correct-badge"><CircleCheck /> {t.projector.correct}{game.settings.scoring === 'early' && state.awarded ? ` +${state.awarded}` : ''}</div>
       )}
       {locked && !burstChar && slide.kind === 'image' && <AnswerBanner character={locked} state={state} game={game} />}
       {state.showQr && slide.kind === 'image' && <CornerQr url={state.joinUrl} theme={theme} />}

@@ -5,6 +5,7 @@ import { CHARACTER_COLORS } from '../../shared/game';
 import { BODIES, HEADWEAR, ITEMS } from '../../shared/avatar-parts';
 import { Avatar } from '../components/Avatar';
 import { FaceEditor, type Segment } from './FaceEditor';
+import { useT } from '../lib/i18n';
 import './editor.css';
 
 export type CharacterLook = Omit<Character, 'id'>;
@@ -37,13 +38,21 @@ export function useStuck<T extends HTMLElement>(enabled: boolean) {
       setStuck(at >= 0 && sc.scrollTop > at);
     };
     check();
+    // Phone browsers fire resize while scrolling (the address bar slides away). Re-measuring
+    // then is impossible while pinned (it unpinned it for good), so only re-measure when it
+    // sits in its normal place, and only after the resizing has stopped.
+    let resizeTimer = 0;
     const onResize = () => {
-      at = -1;
-      check();
+      clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        if (!el.classList.contains('stuck')) at = -1;
+        check();
+      }, 150);
     };
     sc.addEventListener('scroll', check, { passive: true });
     window.addEventListener('resize', onResize);
     return () => {
+      clearTimeout(resizeTimer);
       sc.removeEventListener('scroll', check);
       window.removeEventListener('resize', onResize);
     };
@@ -81,6 +90,7 @@ export function CharacterEditor({
 }) {
   const [celebrate, setCelebrate] = useState(false);
   const [faceOpen, setFaceOpen] = useState(false);
+  const t = useT();
   const [stageRef, stuck] = useStuck<HTMLDivElement>(mobile);
 
   return (
@@ -89,18 +99,18 @@ export function CharacterEditor({
         {title && <h2 className="char-editor-title">{title}</h2>}
         <div className={`char-stage ${stuck ? 'stuck' : ''}`} ref={stageRef} style={{ ['--c' as string]: c.color }}>
           <Avatar look={c} pose={celebrate ? 'celebrate' : 'idle'} className="stage-avatar" />
-          <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? <><Pause /> Stå stille</> : <><PartyPopper /> Test feiring</>}</button>
+          <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? <><Pause /> {t.character.standStill}</> : <><PartyPopper /> {t.character.testCelebrate}</>}</button>
         </div>
         <div className="char-form">
           <div className="field">
-            <b>Navn</b>
-            <input autoFocus={!mobile} value={c.name} maxLength={16} placeholder="Navnet ditt" onChange={(e) => onChange({ name: e.target.value })} />
+            <b>{t.character.name}</b>
+            <input autoFocus={!mobile} value={c.name} maxLength={16} placeholder={t.character.namePlaceholder} onChange={(e) => onChange({ name: e.target.value })} />
           </div>
           <ColorPicker c={c} onChange={onChange} />
           <div className="field">
-            <b>Ansikt</b>
+            <b>{t.character.face}</b>
             <div className="row">
-              <button className="primary" onClick={() => setFaceOpen(true)}><Camera /> {c.face ? 'Bytt bilde' : 'Legg til bilde'}</button>
+              <button className="primary" onClick={() => setFaceOpen(true)}><Camera /> {c.face ? t.character.changePhoto : t.character.addPhoto}</button>
               {c.face && (
                 <button
                   onClick={() => {
@@ -108,7 +118,7 @@ export function CharacterEditor({
                     onChange({ face: null });
                   }}
                 >
-                  Bruk standardansikt
+                  {t.character.defaultFace}
                 </button>
               )}
             </div>
@@ -138,9 +148,10 @@ export function CharacterEditor({
 type Pick = { c: CharacterLook; onChange: (patch: Partial<CharacterLook>) => void };
 
 export function ColorPicker({ c, onChange }: Pick) {
+  const t = useT();
   return (
     <div className="field">
-      <b>Farge</b>
+      <b>{t.character.color}</b>
       <div className="swatches">
         {CHARACTER_COLORS.map((col) => (
           <button key={col} className={col === c.color ? 'on' : ''} style={{ background: col }} onClick={() => onChange({ color: col })} aria-label={col} />
@@ -152,34 +163,35 @@ export function ColorPicker({ c, onChange }: Pick) {
 
 /** Outfit, headwear and held item. */
 export function LookPickers({ c, onChange }: Pick) {
+  const t = useT();
   return (
     <>
     <div className="field">
-      <b>Antrekk</b>
+      <b>{t.character.outfit}</b>
       <div className="chips with-avatar">
         {BODIES.map((b) => (
           <button key={b.id} className={b.id === c.body ? 'on' : ''} onClick={() => onChange({ body: b.id })}>
             <Avatar look={{ ...c, body: b.id, headwear: null, item: null }} className="chip-avatar" />
-            {b.label}
+            {t.bodies[b.id]}
           </button>
         ))}
       </div>
     </div>
     <div className="field">
-      <b>På hodet</b>
+      <b>{t.character.onHead}</b>
       <div className="chips">
-        <button className={c.headwear === null ? 'on' : ''} onClick={() => onChange({ headwear: null })}>Ingen</button>
+        <button className={c.headwear === null ? 'on' : ''} onClick={() => onChange({ headwear: null })}>{t.character.noHeadwear}</button>
         {HEADWEAR.map((h) => (
-          <button key={h.id} className={h.id === c.headwear ? 'on' : ''} onClick={() => onChange({ headwear: h.id })}>{h.label}</button>
+          <button key={h.id} className={h.id === c.headwear ? 'on' : ''} onClick={() => onChange({ headwear: h.id })}>{t.headwear[h.id]}</button>
         ))}
       </div>
     </div>
     <div className="field">
-      <b>I hånden</b>
+      <b>{t.character.inHand}</b>
       <div className="chips">
-        <button className={c.item === null ? 'on' : ''} onClick={() => onChange({ item: null })}>Ingenting</button>
+        <button className={c.item === null ? 'on' : ''} onClick={() => onChange({ item: null })}>{t.character.noItem}</button>
         {ITEMS.map((it) => (
-          <button key={it.id} className={it.id === c.item ? 'on' : ''} onClick={() => onChange({ item: it.id })}>{it.label}</button>
+          <button key={it.id} className={it.id === c.item ? 'on' : ''} onClick={() => onChange({ item: it.id })}>{t.items[it.id]}</button>
         ))}
       </div>
     </div>

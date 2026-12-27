@@ -2,7 +2,6 @@ import { ArrowLeft, ArrowRight, BellOff, BellRing, Check, ChevronLeft, ChevronRi
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { PublicGame, SessionState, Slide } from '../../shared/protocol';
-import { filterLabel } from '../../shared/filters';
 import { pointsFor } from '../../shared/game';
 import { socket, useNow, useSession } from '../lib/socket';
 import { api } from '../lib/api';
@@ -10,12 +9,15 @@ import { Avatar, mediaUrl } from '../components/Avatar';
 import { playing } from '../lib/players';
 import { StepCanvas } from '../components/StepCanvas';
 import { theme as getTheme } from '../themes';
+import { getT, useT } from '../lib/i18n';
+import { Rich } from '../components/Rich';
 
 function SlideThumb({ slide, game, big }: { slide: Slide | null; game: PublicGame; big?: boolean }) {
   const cover = getTheme(game.theme).cover;
+  const t = useT();
   if (!slide) return <div className="slide-thumb empty">—</div>;
-  if (slide.kind === 'title') return <div className="slide-thumb text">Tittelside<br /><small>{game.title}</small></div>;
-  if (slide.kind === 'end') return <div className="slide-thumb text">Resultater</div>;
+  if (slide.kind === 'title') return <div className="slide-thumb text">{t.presenter.titleSlide}<br /><small>{game.title}</small></div>;
+  if (slide.kind === 'end') return <div className="slide-thumb text">{t.presenter.results}</div>;
   const img = game.images[slide.index];
   if (!img) return <div className="slide-thumb empty">—</div>;
   return (
@@ -27,16 +29,18 @@ function SlideThumb({ slide, game, big }: { slide: Slide | null; game: PublicGam
 }
 
 function slideLabel(s: Slide, game: PublicGame) {
-  if (s.kind === 'title') return 'Tittelside';
-  if (s.kind === 'end') return 'Resultater';
+  const t = getT();
+  if (s.kind === 'title') return t.presenter.titleSlide;
+  if (s.kind === 'end') return t.presenter.results;
   const steps = game.settings.stepsPerImage;
-  return `Bilde ${s.index + 1}/${game.images.length} · ${s.step >= steps ? 'Fasit' : `steg ${s.step + 1}/${steps}`} · ${filterLabel(game.images[s.index]?.filter ?? 'blur')}`;
+  return t.presenter.slideLabel(s.index + 1, game.images.length, s.step >= steps ? t.common.answer : t.presenter.stepLower(s.step + 1, steps), t.filters[game.images[s.index]?.filter ?? 'blur']);
 }
 
 export function Presenter({ onStop }: { onStop: () => void }) {
   const { state, connected } = useSession();
   const now = useNow(true, 200);
   const [qr, setQr] = useState('');
+  const t = useT();
 
   useEffect(() => {
     if (state?.joinUrl) QRCode.toDataURL(state.joinUrl, { margin: 1, width: 240 }).then(setQr);
@@ -60,7 +64,7 @@ export function Presenter({ onStop }: { onStop: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!state || !state.game) return <div className="center-msg">{connected ? 'Starter…' : 'Kobler til serveren…'}</div>;
+  if (!state || !state.game) return <div className="center-msg">{connected ? t.presenter.starting : t.presenter.connecting}</div>;
   const game = state.game;
   const s = state.slide;
   const locked = game.characters.find((c) => c.id === state.lockedBy);
@@ -74,46 +78,46 @@ export function Presenter({ onStop }: { onStop: () => void }) {
       <header className="topbar">
         <div className="topbar-title">
           <b>{game.title}</b>
-          <span className="live"><Circle className="live-dot" /> Presenterer</span>
+          <span className="live"><Circle className="live-dot" /> {t.presenter.live}</span>
         </div>
         <span className="spacer" />
-        <button onClick={() => api().focusPresentation()}>Vis presentasjonen</button>
-        <button className="danger" onClick={onStop} title="Avslutt presentasjonen (poengene nullstilles)"><Square /> Avslutt</button>
+        <button onClick={() => api().focusPresentation()}>{t.presenter.showPresentation}</button>
+        <button className="danger" onClick={onStop} title={t.presenter.endTitle}><Square /> {t.presenter.end}</button>
       </header>
 
       <div className="presenter-grid">
         <section className="panel now">
-          <h3>Nå: {slideLabel(s, game)}</h3>
+          <h3>{t.presenter.now(slideLabel(s, game))}</h3>
           <SlideThumb slide={s} game={game} big />
           <div className="nav-buttons">
-            <button onClick={() => socket.emit('slide:prevImage')} title="Forrige bilde"><SkipBack /></button>
-            <button onClick={() => socket.emit('slide:prev')} title="Forrige steg (←)"><ChevronLeft /> Forrige</button>
-            <button className="primary big" onClick={() => socket.emit('slide:next')} title="Neste steg (→ / mellomrom)">Neste <ChevronRight /></button>
+            <button onClick={() => socket.emit('slide:prevImage')} title={t.presenter.prevImage}><SkipBack /></button>
+            <button onClick={() => socket.emit('slide:prev')} title={t.presenter.prevStepTitle}><ChevronLeft /> {t.presenter.prev}</button>
+            <button className="primary big" onClick={() => socket.emit('slide:next')} title={t.presenter.nextStepTitle}>{t.common.next} <ChevronRight /></button>
             <button className="gold" disabled={s.kind !== 'image' || s.step >= game.settings.stepsPerImage} onClick={() => socket.emit('slide:final')} title="F">
-              Hopp til fasit
+              {t.presenter.skipToAnswer}
             </button>
-            <button onClick={() => socket.emit('slide:nextImage')} title="Neste bilde (N)"><SkipForward /></button>
+            <button onClick={() => socket.emit('slide:nextImage')} title={t.presenter.nextImageTitle}><SkipForward /></button>
           </div>
           <div className="timer-row">
             {game.settings.imageTimerSec && s.kind === 'image' && (
-              <span className={`pill ${state.imageDeadline ? '' : 'paused'}`}><Timer /> Bildetid {imgLeft}s{!state.imageDeadline && state.imagePausedMs ? ' (pause)' : ''}</span>
+              <span className={`pill ${state.imageDeadline ? '' : 'paused'}`}><Timer /> {t.presenter.imageTime(imgLeft, !state.imageDeadline && !!state.imagePausedMs)}</span>
             )}
             {game.settings.autoStepSec && s.kind === 'image' && (
               state.autoPaused
-                ? <button className="pill gold" onClick={() => socket.emit('auto:resume')}><Pause /> Auto på pause – Fortsett</button>
-                : <span className="pill"><Play /> Auto: neste om {autoLeft}s</span>
+                ? <button className="pill gold" onClick={() => socket.emit('auto:resume')}><Pause /> {t.presenter.autoPaused}</button>
+                : <span className="pill"><Play /> {t.presenter.autoNext(autoLeft)}</span>
             )}
-            {state.fastForward && <span className="pill green"><FastForward /> Spoler til fasit…</span>}
+            {state.fastForward && <span className="pill green"><FastForward /> {t.presenter.fastForward}</span>}
           </div>
           <div className="jump">
             <label>
-              Gå til bilde
+              {t.presenter.goTo}
               <select value={s.kind === 'image' ? s.index : ''} onChange={(e) => socket.emit('slide:goto', { index: Number(e.target.value) })}>
                 <option value="" disabled>—</option>
                 {game.images.map((img, i) => <option key={img.id} value={i}>{i + 1}. {img.name}</option>)}
               </select>
             </label>
-            <button onClick={() => socket.emit('slide:title')}>Tittelside</button>
+            <button onClick={() => socket.emit('slide:title')}>{t.presenter.titleSlide}</button>
           </div>
         </section>
 
@@ -123,34 +127,34 @@ export function Presenter({ onStop }: { onStop: () => void }) {
               <div className="buzz-who">
                 <Avatar look={locked} crop="head" className="buzz-avatar" />
                 <div>
-                  <div className="buzz-name">{locked.name} buzzet!</div>
+                  <div className="buzz-name">{t.presenter.buzzed(locked.name)}</div>
                   <div className="muted">
-                    {game.settings.answerTimerSec ? `${lockLeft}s igjen å svare` : 'Buzzerne er låst til du velger Riktig, Feil eller Fortsett'}
+                    {game.settings.answerTimerSec ? t.presenter.secondsLeft(lockLeft) : t.presenter.lockedManual}
                   </div>
                 </div>
               </div>
               <div className="answer-buttons">
                 <button className="green big" onClick={() => socket.emit('answer:correct')} title="R">
-                  <Check /> Riktig (+{pointsFor(game.settings, s.kind === 'image' ? s.step : 0)})
+                  <Check /> {t.presenter.correct(pointsFor(game.settings, s.kind === 'image' ? s.step : 0))}
                 </button>
-                <button className="red big" onClick={() => socket.emit('answer:wrong')} title="W"><X /> Feil</button>
+                <button className="red big" onClick={() => socket.emit('answer:wrong')} title="W"><X /> {t.presenter.wrong}</button>
               </div>
             </>
           ) : (
             <div className="buzz-idle">
-              <b>Buzzerne er {s.kind === 'image' && s.step < game.settings.stepsPerImage ? 'åpne' : 'stengt'}</b>
+              <b>{s.kind === 'image' && s.step < game.settings.stepsPerImage ? t.presenter.buzzersOpen : t.presenter.buzzersClosed}</b>
               <span className="muted">
-                {state.buzzedThisRound.length} av {playing(state).length} har buzzet på dette bildet
+                {t.presenter.buzzedCount(state.buzzedThisRound.length, playing(state).length)}
               </span>
             </div>
           )}
           <div className="row">
-            <button onClick={() => socket.emit('round:reset')}><BellRing /> Ny runde (alle kan buzze)</button>
+            <button onClick={() => socket.emit('round:reset')}><BellRing /> {t.presenter.newRound}</button>
           </div>
         </section>
 
         <section className="panel scores-panel">
-          <h3>Poeng og mobiler</h3>
+          <h3>{t.presenter.scoresAndPhones}</h3>
           <ul className="score-list">
             {ranked.map((c) => {
               const taken = state.taken.includes(c.id);
@@ -162,41 +166,38 @@ export function Presenter({ onStop }: { onStop: () => void }) {
                   <div className="score-info">
                     <b>{c.name}</b>
                     <small className={online ? 'ok' : taken ? 'warn' : 'muted'}>
-                      {online || taken ? <Smartphone /> : null} {online ? 'tilkoblet' : taken ? 'frakoblet' : 'ingen mobil'}
-                      {used && <> · <BellOff /> brukt</>}
+                      {online || taken ? <Smartphone /> : null} {online ? t.presenter.connected : taken ? t.presenter.disconnected : t.presenter.noPhone}
+                      {used && <> · <BellOff /> {t.presenter.used}</>}
                     </small>
                   </div>
                   <button onClick={() => socket.emit('score:add', { characterId: c.id, delta: -1 })}><Minus /></button>
                   <span className="score-num">{state.scores[c.id] ?? 0}</span>
                   <button onClick={() => socket.emit('score:add', { characterId: c.id, delta: 1 })}><Plus /></button>
                   <div className="score-more">
-                    {used && <button title="Gi ny sjanse" onClick={() => socket.emit('round:resetPlayer', { characterId: c.id })}><RotateCcw /> Ny sjanse</button>}
-                    <button title="Test buzz-animasjonen" onClick={() => socket.emit('test:buzz', { characterId: c.id })}>Test</button>
+                    {used && <button title={t.presenter.newChance} onClick={() => socket.emit('round:resetPlayer', { characterId: c.id })}><RotateCcw /> {t.presenter.newChance}</button>}
+                    <button title={t.presenter.testTitle} onClick={() => socket.emit('test:buzz', { characterId: c.id })}>{t.presenter.test}</button>
                   </div>
                 </li>
               );
             })}
           </ul>
           <div className="row">
-            <button onClick={() => socket.emit('scores:toggle')}>{state.showScores ? 'Skjul' : 'Vis'} poengtavle</button>
-            <button onClick={() => socket.emit('qr:toggle')}>{state.showQr ? 'Skjul' : 'Vis'} QR i hjørnet</button>
-            <button className="danger" onClick={() => confirm('Nullstille alle poeng?') && socket.emit('score:resetAll')}>Nullstill poeng</button>
+            <button onClick={() => socket.emit('scores:toggle')}>{state.showScores ? t.presenter.hideScores : t.presenter.showScores}</button>
+            <button onClick={() => socket.emit('qr:toggle')}>{state.showQr ? t.presenter.hideQr : t.presenter.showQr}</button>
+            <button className="danger" onClick={() => confirm(t.presenter.confirmReset) && socket.emit('score:resetAll')}>{t.presenter.resetScores}</button>
           </div>
         </section>
 
         <section className="panel join-panel">
           {qr && <img src={qr} alt="" />}
           <div>
-            <b>Mobiler blir med på</b>
+            <b>{t.presenter.phonesJoin}</b>
             <div className="join-url">{state.joinUrl}</div>
-            <small className="muted">Samme Wi-Fi som PC-en. Én mobil per spiller.</small>
+            <small className="muted">{t.presenter.sameWifi}</small>
             {state.joinUrl.startsWith('https') && (
-              <p className="help">
-                Første gang viser mobilen «Tilkoblingen er ikke privat»: trykk <b>Avansert</b> og så <b>Fortsett</b>.
-                Det er trygt – adressen er denne PC-en, som har sitt eget sertifikat.
-              </p>
+              <p className="help"><Rich text={t.presenter.certHelp} /></p>
             )}
-            <p className="help">Taster: <ArrowRight /> neste · <ArrowLeft /> forrige · F fasit · N neste bilde · R riktig · W feil</p>
+            <p className="help">{t.presenter.keys} <ArrowRight /> {t.presenter.keyNext} · <ArrowLeft /> {t.presenter.keyPrev} · {t.presenter.keyLetters}</p>
           </div>
         </section>
       </div>

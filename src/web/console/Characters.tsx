@@ -6,17 +6,19 @@ import { api } from '../lib/api';
 import { Avatar } from '../components/Avatar';
 import { CharacterEditor } from '../editor/CharacterEditor';
 import type { Update } from './main';
+import { useT } from '../lib/i18n';
 
 export function CharactersTab({ game, update }: { game: GameFile; update: Update }) {
   const [editing, setEditing] = useState<string | null>(null);
   const chars = game.characters;
   const current = chars.find((c) => c.id === editing) ?? null;
+  const t = useT();
 
   const setChar = (id: string, patch: Partial<Character>) =>
     update((g) => ({ ...g, characters: g.characters.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
 
   const add = () => {
-    const c = newCharacter(chars.length);
+    const c = newCharacter(chars.length, t.players.defaultName(chars.length + 1));
     // Pick a colour nobody uses yet.
     c.color = CHARACTER_COLORS.find((col) => !chars.some((x) => x.color === col)) ?? c.color;
     update((g) => ({ ...g, characters: [...g.characters, c] }));
@@ -24,7 +26,7 @@ export function CharactersTab({ game, update }: { game: GameFile; update: Update
   };
 
   const remove = (c: Character) => {
-    if (!confirm(`Fjerne ${c.name}?`)) return;
+    if (!confirm(t.players.confirmRemove(c.name))) return;
     update((g) => ({ ...g, characters: g.characters.filter((x) => x.id !== c.id) }));
     if (c.face) void api().deleteFile(c.face);
     setEditing(null);
@@ -38,16 +40,16 @@ export function CharactersTab({ game, update }: { game: GameFile; update: Update
           <input type="checkbox" checked={allow}
             onChange={(e) => update((g) => ({ ...g, settings: { ...g.settings, allowPlayerCharacters: e.target.checked } }))} />
           <span className="switch-ui" />
-          <b>Spillere kan lage sin egen figur på mobilen</b>
+          <b>{t.players.allow}</b>
         </label>
         <p className="help">
           {chars.length === 0
             ? allow
-              ? 'Ingen figurer her ennå: alle som blir med skriver navnet sitt, tar et bilde og kler på figuren sin på mobilen. Disse figurene gjelder bare mens presentasjonen pågår.'
-              : 'Slå på dette, eller legg til figurer under, ellers kan ingen bli med.'
+              ? t.players.helpNoneAllow
+              : t.players.helpNoneNoAllow
             : allow
-              ? 'De som blir med kan velge en av figurene under, eller lage sin egen (maks 8 til sammen). Figurer laget på mobilen gjelder bare mens presentasjonen pågår, og lagres ikke.'
-              : 'De som blir med velger en av figurene under.'}
+              ? t.players.helpSomeAllow(MAX_CHARACTERS)
+              : t.players.helpSomeNoAllow}
         </p>
       </section>
       <div className="char-grid">
@@ -60,8 +62,8 @@ export function CharactersTab({ game, update }: { game: GameFile; update: Update
         {chars.length < MAX_CHARACTERS && (
           <button className="char-card add" onClick={add}>
             <div><Plus /></div>
-            <span>Legg til spiller</span>
-            <small>{chars.length} av {MAX_CHARACTERS}</small>
+            <span>{t.players.add}</span>
+            <small>{t.players.count(chars.length, MAX_CHARACTERS)}</small>
           </button>
         )}
       </div>
@@ -74,9 +76,9 @@ export function CharactersTab({ game, update }: { game: GameFile; update: Update
           onBackdrop={() => setEditing(null)}
           footer={
             <>
-              <button className="danger" onClick={() => remove(current)}>Fjern spiller</button>
+              <button className="danger" onClick={() => remove(current)}>{t.players.remove}</button>
               <span className="spacer" />
-              <button className="primary" onClick={() => setEditing(null)}>Ferdig</button>
+              <button className="primary" onClick={() => setEditing(null)}>{t.common.done}</button>
             </>
           }
         />

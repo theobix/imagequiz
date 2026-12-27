@@ -1,6 +1,7 @@
 // Debug page: renders all 12 filters × steps for one image, to compare with the old PowerPoint.
 //   /filters.html?src=/media/<file>&steps=10&seed=1&theme=christmas
 import { createRoot } from 'react-dom/client';
+import { en } from '../i18n/en';
 import { useEffect, useRef, useState } from 'react';
 import { FILTERS } from '../../shared/filters';
 import { loadSource, renderStep, Source } from '../filters/engine';
@@ -31,7 +32,7 @@ function Row({ src, filter }: { src: Source; filter: (typeof FILTERS)[number] })
   return (
     <div>
       <div style={{ fontSize: 13, margin: '6px 4px 0' }}>
-        {filter.label} ({filter.id}) – {ms} ms/steg
+        {en.filters[filter.id]} ({filter.id}) – {ms} ms/steg
       </div>
       <div ref={ref} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center' }} />
     </div>

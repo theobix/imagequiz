@@ -48,10 +48,16 @@ export interface StepProps {
 }
 
 /** A canvas showing one filter step of an image. */
-export function StepCanvas({ url, filter, seed, step, steps, cover, focus, zoomStart, maxW = 1920, maxH = 1080, className, style, onClick }: StepProps & { onClick?: (e: React.MouseEvent<HTMLCanvasElement>) => void }) {
+export function StepCanvas({ url, filter, seed, step, steps, cover, focus, zoomStart, maxW = 1920, maxH = 1080, className, style, onClick, onReady }: StepProps & {
+  onClick?: (e: React.MouseEvent<HTMLCanvasElement>) => void;
+  /** Called each time a step has been drawn (the first call means the photo is showing). */
+  onReady?: () => void;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [src, setSrc] = useState<Source | null>(null);
   const [error, setError] = useState(false);
+  const readyRef = useRef(onReady);
+  readyRef.current = onReady;
 
   useEffect(() => {
     let alive = true;
@@ -66,7 +72,9 @@ export function StepCanvas({ url, filter, seed, step, steps, cover, focus, zoomS
   }, [url, maxW, maxH]);
 
   useEffect(() => {
-    if (src && ref.current) renderStep(src, { filter, seed, step, steps, cover, focus, zoomStart }, ref.current);
+    if (!src || !ref.current) return;
+    renderStep(src, { filter, seed, step, steps, cover, focus, zoomStart }, ref.current);
+    readyRef.current?.();
   }, [src, filter, seed, step, steps, cover[0], cover[1], cover[2], focus?.[0], focus?.[1], zoomStart]);
 
   if (error) return <div className={className} style={{ ...style, display: 'grid', placeItems: 'center', color: '#f88' }}>Mangler bilde</div>;

@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { useEffect, useRef, useState } from 'react';
 import type { GameFile, GameSummary, LoadedGame, RecoverableGame } from '../../shared/game';
 import { api } from '../lib/api';
+import { getT, locale, setLocalLang, useLang, useT } from '../lib/i18n';
+import type { Lang } from '../../shared/lang';
+import { LangSwitch } from './LangSwitch';
+import { Logo } from '../components/Logo';
 import { SettingsTab } from './Settings';
 import { CharactersTab } from './Characters';
 import { ImagesTab } from './Images';
@@ -18,6 +22,7 @@ function afterPresenting(l: LoadedGame, game: GameFile): LoadedGame {
 }
 
 function App() {
+  useT(); // re-render everything when the language changes
   const [loaded, setLoaded] = useState<LoadedGame | null>(null);
   const [presenting, setPresenting] = useState(false);
 
@@ -26,6 +31,7 @@ function App() {
   const loadedRef = useRef(loaded);
   loadedRef.current = loaded;
   useEffect(() => {
+    void window.api?.getLang().then(setLocalLang);
     window.api?.onPresentStopped(async () => {
       const game = await api().stopPresenting();
       if (game && loadedRef.current) setLoaded(afterPresenting(loadedRef.current, game));
@@ -34,7 +40,7 @@ function App() {
   }, []);
 
   if (!window.api) {
-    return <div className="center-msg">Konsollen må åpnes fra Julequiz-appen (npm start).</div>;
+    return <div className="center-msg">{getT().start.needsApp}</div>;
   }
   if (!loaded) return <Start onOpen={setLoaded} />;
   if (presenting) {
@@ -69,13 +75,15 @@ function App() {
 
 // ---------------------------------------------------------------- start screen
 
-const fmtDate = (ms: number) => new Date(ms).toLocaleString('nb-NO', { dateStyle: 'medium', timeStyle: 'short' });
+const fmtDate = (ms: number, lang: Lang) => new Date(ms).toLocaleString(locale(lang), { dateStyle: 'medium', timeStyle: 'short' });
 const baseName = (file: string) => file.split(/[\\/]/).pop() ?? file;
 
 function Start({ onOpen }: { onOpen: (g: LoadedGame) => void }) {
   const [games, setGames] = useState<GameSummary[] | null>(null);
   const [recover, setRecover] = useState<RecoverableGame[]>([]);
   const [title, setTitle] = useState('');
+  const t = useT();
+  const lang = useLang();
 
   const refresh = () => {
     api().listRecent().then(setGames);
@@ -84,7 +92,7 @@ function Start({ onOpen }: { onOpen: (g: LoadedGame) => void }) {
   useEffect(refresh, []);
 
   const create = async () => {
-    onOpen(await api().createGame(title.trim() || 'Bildequiz'));
+    onOpen(await api().createGame(title.trim() || t.common.appName));
   };
   const open = async (file?: string) => {
     const g = await api().openGame(file);
@@ -94,33 +102,34 @@ function Start({ onOpen }: { onOpen: (g: LoadedGame) => void }) {
 
   return (
     <div className="start">
+      <div className="start-lang"><LangSwitch /></div>
       <div className="start-hero">
-        <div className="logo"><Images /></div>
-        <h1>Bildequiz</h1>
-        <p>Lag et spill med bilder som avsløres steg for steg – mobilene er buzzere.</p>
+        <div className="logo"><Logo /></div>
+        <h1 className="wordmark">Image<b>quiz</b></h1>
+        <p>{t.start.tagline}</p>
       </div>
       <div className="start-cols">
         <section className="panel">
-          <h2>Nytt spill</h2>
+          <h2>{t.start.newGame}</h2>
           <form onSubmit={(e) => { e.preventDefault(); void create(); }}>
-            <input autoFocus placeholder="Navn på spillet, f.eks. Julequiz 2026" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <button className="primary big" type="submit"><Plus /> Lag nytt spill</button>
+            <input autoFocus placeholder={t.start.namePlaceholder} value={title} onChange={(e) => setTitle(e.target.value)} />
+            <button className="primary big" type="submit"><Plus /> {t.start.create}</button>
           </form>
-          <p className="muted small">Du velger hvor spillet lagres første gang du trykker «Lagre» (Ctrl+S). Det blir én fil (.imgquiz) med alle bildene.</p>
+          <p className="muted small">{t.start.saveHint}</p>
         </section>
         <section className="panel">
-          <h2>Nylige spill</h2>
+          <h2>{t.start.recent}</h2>
           {recover.length > 0 && (
             <div className="recover">
-              <b>Ulagrede endringer</b>
+              <b>{t.start.unsaved}</b>
               <ul className="game-list">
                 {recover.map((r) => (
                   <li key={r.dir}>
                     <button onClick={async () => onOpen(await api().recoverGame(r.dir))}>
-                      <b>{r.title || "Uten navn"}</b>
-                      <span>{r.file ? baseName(r.file) : 'Aldri lagret'} · endret {fmtDate(r.modified)}</span>
+                      <b>{r.title || t.common.untitled}</b>
+                      <span>{r.file ? baseName(r.file) : t.start.neverSaved} · {t.start.changed(fmtDate(r.modified, lang))}</span>
                     </button>
-                    <button className="ghost" title="Forkast endringene"
+                    <button className="ghost" title={t.start.discard}
                       onClick={async () => { if (await api().discardRecovery(r.dir)) refresh(); }}><Trash2 /></button>
                   </li>
                 ))}
@@ -128,30 +137,30 @@ function Start({ onOpen }: { onOpen: (g: LoadedGame) => void }) {
             </div>
           )}
           {games === null ? (
-            <p className="muted">Laster…</p>
+            <p className="muted">{t.common.loading}</p>
           ) : games.length === 0 ? (
-            <p className="muted">Ingen spill ennå. Lag et nytt, eller åpne en .imgquiz-fil.</p>
+            <p className="muted">{t.start.noGames}</p>
           ) : (
             <ul className="game-list">
               {games.map((g) => (
                 <li key={g.file} className={g.exists ? '' : 'missing'}>
                   <button onClick={() => open(g.file)} title={g.file}>
-                    <b>{g.title || "Uten navn"}</b>
+                    <b>{g.title || t.common.untitled}</b>
                     <span>
                       {g.exists
-                        ? `${g.images} bilder · ${g.characters} spillere · lagret ${fmtDate(g.modified)}`
-                        : 'Finner ikke filen (flyttet eller slettet?)'}
+                        ? t.start.gameInfo(g.images, g.characters, fmtDate(g.modified, lang))
+                        : t.start.missing}
                     </span>
                     <span className="path">{g.file}</span>
                   </button>
-                  <button className="ghost" title="Fjern fra listen (filen slettes ikke)"
+                  <button className="ghost" title={t.start.removeRecent}
                     onClick={async () => { await api().removeRecent(g.file); refresh(); }}><X /></button>
                 </li>
               ))}
             </ul>
           )}
           <div className="row">
-            <button onClick={() => open()}><FolderOpen /> Åpne fil…</button>
+            <button onClick={() => open()}><FolderOpen /> {t.start.openFile}</button>
           </div>
         </section>
       </div>
@@ -178,6 +187,7 @@ function Editor({
   const [dirty, setDirty] = useState(loaded.dirty);
   const [busy, setBusy] = useState(false);
   const first = useRef(true);
+  const t = useT();
 
   // Autosave to the working copy (debounced). Writing the .imgquiz file is "Lagre".
   useEffect(() => {
@@ -217,31 +227,31 @@ function Editor({
 
   const update: Update = (fn) => setGame((g) => fn(g));
   const problems = [
-    !game.images.length && 'Legg til minst ett bilde',
-    !game.characters.length && !game.settings.allowPlayerCharacters && 'Legg til minst én spiller, eller la spillerne lage sin egen figur',
+    !game.images.length && t.editor.needImage,
+    !game.characters.length && !game.settings.allowPlayerCharacters && t.editor.needPlayer,
   ].filter(Boolean) as string[];
 
   return (
     <div className="editor">
       <header className="topbar">
-        <button className="ghost" onClick={() => onClose(game)} title="Lukk spillet (tilbake til start)"><ArrowLeft /></button>
+        <button className="ghost" onClick={() => onClose(game)} title={t.editor.close}><ArrowLeft /></button>
         <div className="topbar-title" title={file ?? ''}>
-          <b>{game.title || 'Uten navn'}</b>
+          <b>{game.title || t.common.untitled}</b>
           <span className={dirty ? 'unsaved' : 'muted'}>
-            {busy ? 'Lagrer…' : !file ? 'Ikke lagret ennå' : dirty ? `Ulagrede endringer · ${baseName(file)}` : `Lagret · ${baseName(file)}`}
+            {busy ? t.common.saving : !file ? t.editor.notSavedYet : dirty ? t.editor.unsavedIn(baseName(file)) : t.editor.savedIn(baseName(file))}
           </span>
         </div>
         <div className="save-btns">
-          <button disabled={busy} onClick={() => saveFile(false)} title="Lagre (Ctrl+S)"><Save /> Lagre</button>
-          <button disabled={busy} className="ghost" onClick={() => saveFile(true)} title="Lagre som (Ctrl+Shift+S)">Lagre som…</button>
+          <button disabled={busy} onClick={() => saveFile(false)} title={`${t.common.save} (Ctrl+S)`}><Save /> {t.common.save}</button>
+          <button disabled={busy} className="ghost" onClick={() => saveFile(true)} title={`${t.editor.saveAs} (Ctrl+Shift+S)`}>{t.editor.saveAs}…</button>
         </div>
         <nav className="tabs">
-          <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}><Settings /> Innstillinger</button>
-          <button className={tab === 'characters' ? 'on' : ''} onClick={() => setTab('characters')}><Users /> Spillere ({game.characters.length})</button>
-          <button className={tab === 'images' ? 'on' : ''} onClick={() => setTab('images')}><Images /> Bilder ({game.images.length})</button>
+          <button className={tab === 'settings' ? 'on' : ''} onClick={() => setTab('settings')}><Settings /> {t.editor.tabs.settings}</button>
+          <button className={tab === 'characters' ? 'on' : ''} onClick={() => setTab('characters')}><Users /> {t.editor.tabs.players} ({game.characters.length})</button>
+          <button className={tab === 'images' ? 'on' : ''} onClick={() => setTab('images')}><Images /> {t.editor.tabs.images} ({game.images.length})</button>
         </nav>
         <button className="primary" disabled={problems.length > 0} title={problems.join('\n')} onClick={() => onPresent(game)}>
-          <Play /> Start presentasjon
+          <Play /> {t.editor.start}
         </button>
       </header>
       <main className="tab-body">

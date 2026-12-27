@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SwitchCamera, X, Zap, ZapOff } from 'lucide-react';
 import { FACE_GUIDES } from '../components/Avatar';
+import { useT } from '../lib/i18n';
 
 type Facing = 'user' | 'environment';
 
@@ -26,6 +27,7 @@ export function LiveCamera({ onShot, onCancel }: { onShot: (b: ImageBitmap) => v
   const [torch, setTorch] = useState(false); // the current camera has a lamp
   const [white, setWhite] = useState(false); // screen flash for the front camera
   const [err, setErr] = useState('');
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [canFlip, setCanFlip] = useState(true);
 
@@ -50,7 +52,7 @@ export function LiveCamera({ onShot, onCancel }: { onShot: (b: ImageBitmap) => v
         const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
         setCanFlip(devices.filter((d) => d.kind === 'videoinput').length > 1);
       })
-      .catch(() => alive && setErr('Fikk ikke tilgang til kameraet. Sjekk at nettleseren har lov til å bruke kameraet.'));
+      .catch(() => alive && setErr(t.face.cameraDenied));
     return () => {
       alive = false;
       stream.current?.getTracks().forEach((t) => t.stop());
@@ -114,18 +116,18 @@ export function LiveCamera({ onShot, onCancel }: { onShot: (b: ImageBitmap) => v
       <video ref={video} className={mirrored ? 'mirror' : ''} autoPlay playsInline muted />
       <div className="live-guides">
         <div className="live-box" ref={box}>
-          <i className="live-line" style={{ top: `${FACE_GUIDES.eyes * 100}%` }}><span>Øyne</span></i>
-          <i className="live-line" style={{ top: `${FACE_GUIDES.chin * 100}%` }}><span>Hake</span></i>
+          <i className="live-line" style={{ top: `${FACE_GUIDES.eyes * 100}%` }}><span>{t.face.eyes}</span></i>
+          <i className="live-line" style={{ top: `${FACE_GUIDES.chin * 100}%` }}><span>{t.face.chin}</span></i>
         </div>
-        <p className="live-tip">{err || 'Øynene på den øverste linjen, haken på den nederste'}</p>
+        <p className="live-tip">{err || t.face.liveTip}</p>
       </div>
-      <button className="live-close" onClick={onCancel} aria-label="Lukk"><X /></button>
+      <button className="live-close" onClick={onCancel} aria-label={t.face.close}><X /></button>
       <div className="live-bar">
         <button className="live-side" onClick={() => setFacing((f) => (f === 'user' ? 'environment' : 'user'))} disabled={!canFlip || busy}
-          aria-label="Bytt kamera"><SwitchCamera /></button>
-        <button className="live-shutter" onClick={shoot} disabled={!!err || busy} aria-label="Ta bilde" />
+          aria-label={t.face.switchCamera}><SwitchCamera /></button>
+        <button className="live-shutter" onClick={shoot} disabled={!!err || busy} aria-label={t.wizard.take} />
         <button className={`live-side ${flash ? 'on' : ''}`} onClick={() => setFlash((f) => !f)} disabled={busy}
-          aria-label={flash ? 'Blits av' : 'Blits på'}>{flash ? <Zap fill="currentColor" /> : <ZapOff />}</button>
+          aria-label={flash ? t.face.flashOff : t.face.flashOn}>{flash ? <Zap fill="currentColor" /> : <ZapOff />}</button>
       </div>
       {white && <div className="live-white" />}
     </div>

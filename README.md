@@ -1,69 +1,119 @@
-# Bildequiz / Julequiz 🖼️
+<img src="assets/icon.png" alt="" width="96" align="right">
 
-A picture quiz for family game night. Each photo starts distorted and becomes clearer step by step. The phones are buzzers, and the PC runs everything: a console for the host and a presentation on the projector.
+# Imagequiz
 
-## Running it
+**A picture-guessing party game for the living room.** Photos start hidden behind an effect – tiles, blur, pixels, a swirl, a zoom into one tiny detail – and dissolve step by step. Everyone plays on their own phone as a buzzer: the first to buzz gets to answer. The earlier you guess, the more you can win.
+
+Think of it as a mix of **Kahoot** and a **Jackbox party game**, built for a family or friends night around one TV:
+**You bring the content.** Use your own photos – holiday pictures, baby photos of the guests, close-ups of things in the house, famous places – and the app turns them into a quiz. **Nothing is uploaded anywhere: the whole party game runs on your own PC and your own Wi-Fi**.
+
+Play with family and friends, create your own avatars using phone camera, and reminisce over shared memories together!
+
+## Make your own picture quiz, step by step
+
+### What you need
+
+- A Windows PC (it is the only system it has been used on) with a TV or projector connected, if you have one.
+- One phone per player, on the same Wi-Fi as the PC.
+- A folder of photos.
+
+### 1. Install and start it
+
+Choose one of the two ways:
+
+#### Option A: download the app (easiest)
+
+1. Go to the [latest release](https://github.com/theobix/imagequiz/releases/latest).
+2. Download one of these:
+   - **`Imagequiz-Setup-<version>.exe`**: installs the app, with a desktop and Start menu shortcut.
+   - **`Imagequiz-Portable-<version>.exe`**: no installation; just run the file.
+3. Start Imagequiz. The app is not signed, so Windows SmartScreen may say *"Windows protected your PC"*: click **More info**, then **Run anyway**.
+
+#### Option B: run it from the source code
+
+For people who want to look at or change the code.
+
+1. Install [Node.js](https://nodejs.org/) (the LTS version).
+2. Download this project: **Code → Download ZIP** on GitHub and unzip it, or `git clone https://github.com/theobix/imagequiz.git`.
+3. Open a terminal in the project folder and run:
+
+   ```
+   npm install
+   npm start
+   ```
+
+Either way: the first time, Windows Firewall asks whether the app may use the network. Allow **Private networks**, otherwise phones can't connect.
+
+The app is in English; switch to Norwegian with the **English | Norsk** button on the start screen or in **Settings**. The phones and the big screen follow along.
+
+### 2. Create a game
+
+On the start screen, type a name and press **Create new game**. Save it with **Save** (Ctrl+S): the whole quiz, photos included, becomes one `.imgquiz` file you can keep, copy or send to someone else.
+
+### 3. Add your photos
+
+In the **Images** tab, press **Add images** or **Add folder**, or drag photos onto the window.
+
+- Every photo gets a random reveal effect. Pick another one from the list if you like, and use the preview on the right to see every step.
+- **Shuffle all** mixes the order and the effects. The filter button next to it chooses which effects are allowed.
+- For the zoom and swirl effects, **Adjust by hand** lets you click where the zoom starts – for example on a small detail that gives nothing away.
+
+### 4. Choose the rules
+
+In the **Settings** tab:
+
+- **Title and theme**: a neutral party look, or a Christmas look with snow and fairy lights.
+- **Steps per image**: how many steps each photo takes to dissolve (10 is a good start).
+- **Points**: **Earlier gives more** (the default) – the earlier the step, the more points – or 1 point per correct answer.
+- **Answer time**: how long someone has to answer after buzzing, or manual if you want to judge yourself.
+- Optional timers: a time limit per photo, and automatic stepping so you don't have to click.
+
+### 5. Players
+
+Players can make their own character on their phone when they join (on by default): name, a selfie that is cut out automatically, then clothes, a hat and something to hold. You can also make characters in advance in the **Players** tab.
+
+### 6. Start the party
+
+1. Press **Start presentation**. The game opens full screen on the TV or projector, with a big QR code, and the controls stay on the PC. If Windows is mirroring the screen, it switches to **Extend** by itself (like PowerPoint) and back to **Duplicate** when the presentation ends.
+2. Everyone scans the QR code with their phone camera.
+3. Phones join over plain http, so there is no warning. For the face photo they can use their own camera app, or the **Live camera** with the face guides: that opens in a new tab on the PC's HTTPS address, and the first time the phone warns that the connection is not private (tap **Advanced** and **Proceed** – it is your own PC).
+4. Players make or pick their character and appear on screen.
+
+### 7. Play
+
+- Step through each photo with the arrow keys, a presentation clicker, or the buttons on the PC.
+- When someone buzzes, their character jumps up on the big screen. Press **Correct** to give the points and reveal the photo, or **Wrong** to let the others buzz.
+- Everyone gets one buzz per photo.
+- Press **N** for the next photo. The scoreboard is always at the bottom, and the final screen crowns the winner.
+
+Scores only last for one game night: they are not saved.
+
+---
+
+## Technical description
+
+> **Warning: this project is 100% AI-generated and has not been reviewed by a human.** The code, the design and this README were written by an AI coding assistant from a user's instructions. It has been tried out at a family game night, but nobody has read through the code. Use it at your own risk, and don't expose the server to the internet.
+
+- **Electron app** (`src/main/`). The PC window is the host console. The presentation opens in a second window on the projector display.
+- **Local game server** (`src/main/server.ts`): Express and Socket.IO on port 3000, which holds the game state (slides, buzzer lock, timers, scores). Phones connect over plain http (the QR code). The same port also answers HTTPS, with a self-signed certificate made on first start, for the live camera view in the browser. Host actions are only accepted from the PC itself.
+- **Languages**: English (default) and Norwegian. The page texts are in `src/web/i18n/en.ts` and `no.ts`, and the PC dialogs in `src/main/i18n.ts`. The choice is stored in the app data folder and sent to every page with the game state, so all screens switch together.
+- **Web front ends** (`src/web/`, React and Vite): `console.html` (editor and presenter), `present.html` (projector) and `index.html` (phones).
+- **Filter engine** (`src/web/filters/`): the 16 reveal effects are generated in the browser from (image, effect, seed, step), so no frames are stored.
+- **Face cutout**: MediaPipe's selfie segmentation and face landmark models run offline on the PC (`src/web/public/models/`). Phones send their photo to the PC, so they never download the models.
+- **Game files**: `.imgquiz` is a zip with `game.json`, the photos and the faces. Unsaved changes are kept in `%APPDATA%\Bildequiz\work\` and offered for recovery.
+- Icons are from [Lucide](https://lucide.dev/).
+
+### Development
 
 ```
 npm install
+npm run typecheck
+npm run build
 npm start
 ```
 
-1. **Console (laptop screen):** create a new game, or open one from the list of recent quizzes or with **Åpne fil…**.
-   - A game is one `.imgquiz` file that you can save anywhere (it is a zip with `game.json`, `images/` and `faces/`). **💾 Lagre** / Ctrl+S saves, **Lagre som…** / Ctrl+Shift+S saves a copy elsewhere. The first save asks where.
-   - While you edit, every change is autosaved to a working copy in `%APPDATA%\Bildequiz\work\`. If the app closes without saving (or crashes), the start screen offers to restore those changes. Closing a game with unsaved changes asks whether to save.
-   - The recent list is kept in `%APPDATA%\Bildequiz\recent.json`.
-   - Old game folders from the first version can be opened by picking their `game.json` in **Åpne fil…**; they open as a new unsaved game.
-2. **Innstillinger** (settings):
-   - title, subtitle and theme (*Standard* or *Jul*)
-   - steps per image (default 10)
-   - optional timers: **Bildetid** (image time; when it runs out, the answer image is shown) and **Automatiske steg** (automatic steps: moves through the filter steps by itself and stops on the answer image; off by default, so you step through yourself). Moving on to the next picture is always a click on the PC
-   - **Poeng** (points): **1 poeng** for every correct answer, or **Tidlig gir mer** (earlier gives more): points by the step the picture was at when the player buzzed, from as many points as there are steps on the first step down to 1 on the last step before the answer image. The presenter's Riktig button shows the points, and the projector shows them with "Riktig!".
-   - **Svartid** (answer time): 3–60 s after a buzz, while the other buzzers are locked; they open again by themselves when time is up. The last notch on the slider, **Manuell**, keeps the buzzers locked until you press Riktig, Feil or Fortsett
-3. **Spillere** (players): 0–8 characters made on the PC, each with a name, colour, outfit, headwear and an item in the hand. A face can come from an uploaded photo, from the webcam, or from the built-in cartoon face. Photos are cut out automatically (head, hair and beard, without neck and clothes) with MediaPipe's offline `selfie_multiclass_256x256` model in `src/web/public/models/`, then you adjust the fit to the eye and chin guides. A second model (`face_landmarker.task`, also offline) finds the eyes and chin, and the photo is turned, scaled and moved so the eyes sit level on the eye line and the chin on the chin line: no sliders. Drag (and pinch/twist on phones, scroll on the PC) to nudge it. If no face is found, the photo gets a soft rounded edge instead. On phones the cutout runs on the PC, and a loading screen shows meanwhile.
-   - **Spillere kan lage sin egen figur på mobilen** (players can make their own character on the phone; on by default) is at the top of this tab. When on, phones can pick from the PC's characters *or* make their own in three steps: (1) name, (2) a face photo with the automatic cutout, or skip ("Ta bilde" opens a live camera in the page with the eye and chin guides, flip front/back, a shutter and flash: the rear camera's lamp, or a white screen flash on the front camera), (3) colour, outfit, headwear and item, then **Bli med**. If the PC has no characters, phones go straight to the name step, and **Bytt** (switch character) is hidden. The AI cutout runs on the PC: the phone sends the photo to the app, so phones never download the model. The maker can change their look or retake the photo later with **✏️ Endre utseende** (the full editor). Characters made on phones only last for the presentation (max 8 in total): they are not saved in the game, and their photos are deleted when the presentation ends. A phone that lost its connection (browser closed, or the QR code scanned again in another browser) sees its character with **Logg inn igjen** (log in again) and can take it back.
-   - While presenting, the title screen, the scoreboard and the phones only show the characters someone has chosen on a connected phone. Anyone with points stays visible while their phone sleeps.
-4. **Bilder** (images):
-   - Add images with **Legg til bilder**, **Legg til mappe**, or drag and drop.
-   - Each image gets one of 16 reveal effects, the same ones as the original PowerPoint generator: ruter, trekanter, sekskanter, glasskår, diamanter, sirkler (cover shapes that disappear, dull areas first and faces last), uskarp, mørke, Turing-mønster, piksler, TV-støy, skisse, virvel, zoom, lyskjegler, persienner.
-   - Random picks never use the same type of effect twice in a row (the four tile shapes count as one type).
-   - You can change the filter per image. Effects with randomness in them (the six cover shapes, TV-støy and lyskjegler) get a 🎲 / **Ny variant** button that rolls a new variant.
-   - **Zoom** and **Virvel** get a 🎯 **Juster for hånd** button instead. It opens a tuning window: click (or drag) on the photo where the zoom starts or where the swirl has its centre. For zoom, a slider sets how close the first step is (1.5–40 % of the image). The dashed box shows what step 1 shows, and the preview on the right updates live. Without tuning, zoom picks the most detailed area near the centre and the swirl is centred.
-   - **Tilfeldig alle** shuffles the order and re-rolls every effect. The **⚙ filtre** button next to it chooses which effects it (and newly added images) may pick from.
-5. **▶ Start presentasjon** opens the presentation fullscreen on the second display, or maximised if there is only one display. The title slide shows a QR code. Phones on the same Wi-Fi scan it and pick a character; each character can be held by one phone only.
-6. On first launch, Windows Firewall asks about Electron. Allow **Private networks**.
-7. **Phones use HTTPS** (browsers only allow the live camera on secure pages). The PC makes its own certificate once (`tls.json` in `%APPDATA%\Bildequiz`, made again if the PC's network address changes), so **each phone shows a "connection not private" warning the first time**: tap *Advanced* → *Continue*. The QR code on the title slide and the presenter view both explain this. Plain `http://` links from phones are redirected to `https://`. The PC's own windows keep using `http://localhost`. If the certificate can't be made, phones fall back to plain http and "Ta bilde" opens the phone's camera app instead.
+To build the Windows installer and portable exe yourself: `npm run dist` (the files end up in `release/`).
 
-### During the game
+**Releases** are built by GitHub Actions (`.github/workflows/release.yml`): set the `version` in `package.json`, commit, then push a tag such as `git tag v1.1.0 && git push origin v1.1.0`. The workflow builds both exe files on Windows and attaches them to a GitHub release with that version.
 
-- **Keys** (presentation window, a clicker, or the console): → / Space next step · ← previous step · F answer (fasit) · N next image · Q corner QR · S scoreboard · Esc ends the presentation (after a warning that the points are lost). In the console also: R correct · W wrong.
-- **Buzzing:** the first buzz wins and gets the buzz animation. Everyone gets one buzz per image. A new image opens all buzzers again, and so does a round where everyone has buzzed.
-- **Riktig (+1)** gives the point and plays the remaining steps quickly up to the answer.
-- **Feil** (wrong) or **Fortsett** (continue) opens the buzzers again and resumes the timers.
-- **Bildetid** pauses while someone is answering. When it runs out, the image jumps to the answer.
-- **Automatiske steg** pause on a buzz and resume on Feil/Fortsett or when the answer time runs out. They stop on the answer image.
-- Scores only last for one presentation and are not saved. Ending the presentation (Avslutt, Esc or closing the window) asks first, since all points are lost.
-
-## Structure
-
-- `src/main/`:
-  - `main.ts`: Electron windows and IPC
-  - `preload.ts`: `window.api` for the console
-  - `storage.ts`: `.imgquiz` files, working copies and the recent list
-  - `server.ts`: Express/Socket.IO on port 3000, which holds the session state machine
-- `src/shared/`: game file types, avatar parts, filter list, socket protocol
-- `src/web/` (Vite multi-page):
-  - `console.html`: host console (editor and presenter)
-  - `present.html`: projector
-  - `index.html`: phones
-  - `filters.html`: debug page that shows every filter × step, e.g. `/filters.html?src=/media/images/<file>`
-- `src/web/filters/`: the deterministic filter engine. Steps are generated from `(image, filter, seed, step)`, so nothing is pre-rendered.
-
-### Testing without Electron
-
-```
-npm run build
-GAME_PORT=3100 GAME_DIR=<game folder> GAME_PRESENT=1 node dist-main/main/standalone.js
-```
-
-This serves the game folder and starts presenting `game.json` right away. Open `http://localhost:3100/present.html` and `http://localhost:3100/` in a browser.
+To test without Electron: `npm run build`, then `GAME_PORT=3100 GAME_DIR=<game folder> GAME_PRESENT=1 node dist-main/main/standalone.js`, and open `http://localhost:3100/present.html` and `http://localhost:3100/` in a browser.

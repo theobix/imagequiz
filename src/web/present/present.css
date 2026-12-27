@@ -2,6 +2,7 @@
   --bg: #10131f; --glow: rgba(77, 208, 225, 0.12); --accent: #ffd54f;
   --card-from: #24305e; --card-to: #121a36; --card-border: #ffd54f;
 }
+html { color-scheme: dark; } /* one look, also when the phone is in dark mode */
 html, body, #root { margin: 0; height: 100%; overflow: hidden; }
 body {
   font-family: 'Segoe UI', system-ui, sans-serif; color: #fff; user-select: none; cursor: default;
@@ -70,6 +71,11 @@ body {
   position: absolute; top: 2vh; height: 84vh; left: 6vw; right: 6vw; /* 88% × 84%, like the original slides */
   display: flex; align-items: center; justify-content: center; animation: fadeIn 0.5s ease-out;
 }
+/* Until the photo is drawn: a spinner (shown after a short pause, so quick loads don't flash it). */
+.photo-box.loading .photo { opacity: 0; }
+.photo-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--accent); opacity: 0; animation: appear 0.3s ease-out 0.25s forwards; }
+@keyframes appear { to { opacity: 1; } }
+.photo-loading svg { width: 9vh; height: 9vh; animation: spin 0.9s linear infinite; filter: drop-shadow(0 0.4vh 1.2vh #000a); }
 .photo { max-width: 100%; max-height: 100%; box-shadow: 0 1vh 4vh #000c; border-radius: 0.6vh; }
 .photo-box.final .photo { animation: reveal 0.6s ease-out; box-shadow: 0 0 0 0.5vh var(--accent), 0 1vh 5vh #000c; }
 @keyframes reveal { from { filter: brightness(1.8); } }

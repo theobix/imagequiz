@@ -14,11 +14,8 @@ yarn-error.log*
 scores.json
 scripts/preview.png
 
-# Personal photos, presentations and documents (not part of the app)
-/images/
-/avatars/
-*.pptx
-*.docx
-*.pdf
 ~$*
 /.idea/
+
+# Installers built by electron-builder (npm run dist)
+/release

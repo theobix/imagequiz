@@ -39,7 +39,7 @@ export async function loadTls(dir: string): Promise<Tls | null> {
   }
   try {
     const notAfterDate = new Date(Date.now() + 5 * 365 * 864e5);
-    const pems = await selfsigned.generate([{ name: 'commonName', value: 'Bildequiz' }], {
+    const pems = await selfsigned.generate([{ name: 'commonName', value: 'Imagequiz' }], {
       keySize: 2048,
       algorithm: 'sha256',
       notAfterDate,

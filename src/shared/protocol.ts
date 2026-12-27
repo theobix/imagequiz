@@ -1,3 +1,4 @@
+import type { Lang } from './lang';
 import type { Character, GameImage, GameSettings, ThemeId } from './game';
 
 export const PORT = 3000;
@@ -19,6 +20,8 @@ export interface PublicGame {
 }
 
 export interface SessionState {
+  /** The app's language (set on the PC; the projector and phones follow it). */
+  lang?: Lang;
   presenting: boolean;
   game: PublicGame | null;
   slide: Slide;

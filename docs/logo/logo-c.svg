@@ -1,0 +1,10 @@
+<!-- Draft C, "buzzer": a round buzzer button (Lucide circle) with the picture's mountain inside
+     and the question mark as the sun. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10"/>
+  <path d="m20.5 16.5-3.6-3.6a2 2 0 0 0-2.828 0L7.2 19.8"/>
+  <g transform="translate(9.6 9.2) scale(0.62) translate(-12 -12.2)" stroke-width="3.2">
+    <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/>
+    <path d="M12 17h.01"/>
+  </g>
+</svg>

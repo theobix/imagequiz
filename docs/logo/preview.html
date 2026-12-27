@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Imagequiz – logo drafts</title>
+<style>
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: #12141f; color: #e8e8f0; padding: 32px; }
+  h1 { font-weight: 700; margin: 0 0 4px; }
+  p { color: #99a; margin: 0 0 28px; }
+  .row { display: flex; gap: 28px; align-items: center; margin-bottom: 36px; flex-wrap: wrap; }
+  .label { width: 160px; font-weight: 600; }
+  .label small { display: block; color: #99a; font-weight: 400; }
+  .tile { width: 128px; height: 128px; border-radius: 28px; display: grid; place-items: center; background: #1d2135; color: #ffd54f; }
+  .tile img, .tile svg { width: 84px; height: 84px; }
+  .light { background: #f4f1e8; color: #1d2135; }
+  .gold { background: linear-gradient(135deg, #ffd54f, #ffb300); color: #1d2135; }
+  .small { display: flex; gap: 14px; align-items: center; color: #ffd54f; }
+  .small svg { display: block; }
+  .word { display: flex; align-items: center; gap: 14px; font-size: 44px; font-weight: 800; letter-spacing: -0.5px; color: #fff; }
+  .word svg { width: 56px; height: 56px; color: #ffd54f; }
+  .word span b { color: #ffd54f; font-weight: 800; }
+</style>
+</head>
+<body>
+<h1>Imagequiz – logo drafts</h1>
+<p>Built from Lucide icons (image, circle-question-mark, message-square, circle) and a few own SVG pieces. A is the suggestion.</p>
+<div id="rows"></div>
+<script>
+  const drafts = [
+    ['A', 'Dissolving picture', 'logo.svg'],
+    ['B', 'Picture bubble', 'logo-b.svg'],
+    ['C', 'Buzzer', 'logo-c.svg'],
+  ];
+  // Copies of the .svg files next to this page (a page opened from disk cannot fetch them).
+  const SVGS = {
+  "logo.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M13 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-8\"/>\n  <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>\n  <g transform=\"translate(9 9.7) scale(0.62) translate(-12 -12.2)\" stroke-width=\"3.2\">\n    <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\"/>\n    <path d=\"M12 17h.01\"/>\n  </g>\n  <g fill=\"currentColor\" stroke=\"none\">\n    <rect x=\"15.2\" y=\"2\" width=\"2.4\" height=\"2.4\" rx=\"0.5\"/>\n    <rect x=\"20\" y=\"6.6\" width=\"2\" height=\"2\" rx=\"0.45\" opacity=\"0.8\"/>\n    <rect x=\"19.1\" y=\"2.6\" width=\"1.7\" height=\"1.7\" rx=\"0.4\" opacity=\"0.55\"/>\n  </g>\n</svg>",
+  "logo-b.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/>\n  <path d=\"m22 14.5-3.086-3.086a2 2 0 0 0-2.828 0L8.5 19\"/>\n  <g transform=\"translate(8 9.3) scale(0.62) translate(-12 -12.2)\" stroke-width=\"3.2\">\n    <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\"/>\n    <path d=\"M12 17h.01\"/>\n  </g>\n</svg>",
+  "logo-c.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\n  <circle cx=\"12\" cy=\"12\" r=\"10\"/>\n  <path d=\"m20.5 16.5-3.6-3.6a2 2 0 0 0-2.828 0L7.2 19.8\"/>\n  <g transform=\"translate(9.6 9.2) scale(0.62) translate(-12 -12.2)\" stroke-width=\"3.2\">\n    <path d=\"M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5\"/>\n    <path d=\"M12 17h.01\"/>\n  </g>\n</svg>"
+};
+  const rows = document.getElementById('rows');
+  (async () => {
+    for (const [id, name, file] of drafts) {
+      const svg = SVGS[file];
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `
+        <div class="label">${id}<small>${name}</small></div>
+        <div class="tile">${svg}</div>
+        <div class="tile light">${svg}</div>
+        <div class="tile gold">${svg}</div>
+        <div class="small">${[48, 32, 24, 16].map((s) => svg.replace('<svg ', `<svg width="${s}" height="${s}" `)).join('')}</div>
+        <div class="word">${svg}<span>Image<b>quiz</b></span></div>`;
+      rows.append(row);
+    }
+  })();
+</script>
+</body>
+</html>

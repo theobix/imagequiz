@@ -1,0 +1,10 @@
+<!-- Draft B, "picture bubble": Lucide's message-square speech bubble with the picture inside;
+     the sun is the question mark. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/>
+  <path d="m22 14.5-3.086-3.086a2 2 0 0 0-2.828 0L8.5 19"/>
+  <g transform="translate(8 9.3) scale(0.62) translate(-12 -12.2)" stroke-width="3.2">
+    <path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/>
+    <path d="M12 17h.01"/>
+  </g>
+</svg>

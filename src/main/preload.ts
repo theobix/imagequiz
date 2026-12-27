@@ -23,6 +23,8 @@ const api = {
   stopPresenting: () => ipcRenderer.invoke('present:stop'),
   focusPresentation: () => ipcRenderer.invoke('present:focus'),
   joinUrl: () => ipcRenderer.invoke('server:joinUrl'),
+  getLang: () => ipcRenderer.invoke('lang:get') as Promise<'en' | 'no'>,
+  setLang: (lang: 'en' | 'no') => ipcRenderer.invoke('lang:set', lang),
   onPresentStopped: (cb: () => void) => {
     ipcRenderer.on('present:stopped', cb);
   },

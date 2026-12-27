@@ -1,4 +1,6 @@
+import type { Lang } from '../../shared/lang';
 import type { GameFile, GameImage, GameSummary, LoadedGame, RecoverableGame } from '../../shared/game';
+import { getT } from './i18n';
 
 /** The bridge from src/main/preload.ts (only present in the Electron console window). */
 export interface Api {
@@ -26,6 +28,8 @@ export interface Api {
   stopPresenting(): Promise<LoadedGame['game'] | null>;
   focusPresentation(): Promise<void>;
   joinUrl(): Promise<string>;
+  getLang(): Promise<Lang>;
+  setLang(lang: Lang): Promise<void>;
   onPresentStopped(cb: () => void): void;
 }
 
@@ -36,6 +40,6 @@ declare global {
 }
 
 export function api(): Api {
-  if (!window.api) throw new Error('Konsollen må åpnes i Julequiz-appen.');
+  if (!window.api) throw new Error(getT().start.needsApp);
   return window.api;
 }

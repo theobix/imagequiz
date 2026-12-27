@@ -10,6 +10,7 @@ const pages: Record<string, string> = {
   present: resolve(root, 'present.html'),
   filters: resolve(root, 'filters.html'),
   segment: resolve(root, 'segment.html'),
+  camera: resolve(root, 'camera.html'),
 };
 
 // VITE_ONLY=filters,console builds just those pages (handy while developing).

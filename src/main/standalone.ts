@@ -9,6 +9,8 @@ import { normalizeGame } from '../shared/game';
 
 // Certificate for phones (https): GAME_CERT_DIR, or a folder in the temp directory.
 void startServer(process.env.GAME_CERT_DIR || path.join(os.tmpdir(), 'bildequiz-cert')).then((server) => {
+  // GAME_LANG=no for Norwegian (default English).
+  if (process.env.GAME_LANG === 'no') server.setLang('no');
   const dir = process.env.GAME_DIR;
   if (!dir) return;
   server.setGameDir(dir);

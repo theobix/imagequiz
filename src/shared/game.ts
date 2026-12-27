@@ -120,7 +120,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   autoStepSec: null,
   allowPlayerCharacters: true,
   randomFilters: ALL_FILTER_IDS,
-  scoring: 'one',
+  scoring: 'early',
 };
 
 export function uid(prefix = ''): string {
@@ -131,10 +131,11 @@ export function newSeed(): number {
   return Math.floor(Math.random() * 2 ** 31);
 }
 
-export function newCharacter(index: number): Character {
+/** A new character; the name comes from the page, in its language ("Player 3"). */
+export function newCharacter(index: number, name: string): Character {
   return {
     id: uid('c'),
-    name: `Spiller ${index + 1}`,
+    name,
     color: CHARACTER_COLORS[index % CHARACTER_COLORS.length],
     body: 'hverdag-mann',
     headwear: null,
@@ -171,7 +172,7 @@ function normalizeSettings(raw: (Partial<GameSettings> & { lockSec?: number }) |
   if (raw && typeof lockSec === 'number' && raw.answerTimerSec == null) s.answerTimerSec = lockSec;
   const known = Array.isArray(s.randomFilters) ? s.randomFilters.filter((id) => ALL_FILTER_IDS.includes(id)) : [];
   s.randomFilters = known.length ? known : ALL_FILTER_IDS;
-  if (s.scoring !== 'one' && s.scoring !== 'early') s.scoring = 'one';
+  if (s.scoring !== 'one' && s.scoring !== 'early') s.scoring = DEFAULT_SETTINGS.scoring;
   return s;
 }
 
@@ -179,7 +180,7 @@ export function normalizeGame(input: Partial<GameFile> & { scores?: unknown }): 
   // Scores used to be saved in the file; they only live for one presentation now.
   const { scores: _old, ...g } = input;
   void _old;
-  const base = newGame(g.title ?? 'Uten navn');
+  const base = newGame(g.title ?? '');
   return {
     ...base,
     ...g,
