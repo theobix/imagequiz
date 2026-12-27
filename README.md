@@ -9,6 +9,8 @@ Think of it as a mix of **Kahoot** and a **Jackbox party game**, built for a fam
 
 Play with family and friends, create your own avatars using phone camera, and reminisce over shared memories together!
 
+> **Warning: this project is 100% AI-generated and has not been reviewed by a human.** The code, the design and this README were written by an AI coding assistant from a user's instructions. It has been tried out at a family game night, but nobody has read through the code. Use it at your own risk, and don't expose the server to the internet.
+
 ## Make your own picture quiz, step by step
 
 ### What you need
