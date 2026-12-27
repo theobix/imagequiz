@@ -74,29 +74,23 @@ export function SettingsTab({ game, update }: { game: GameFile; update: Update }
       </section>
 
       <section className="panel">
-        <h2>Poeng</h2>
-        <div className="field">
-          <div className="score-picks">
-            <button className={s.scoring === 'one' ? 'on' : ''} onClick={() => set({ scoring: 'one' })}>
-              <b>1 poeng</b>
-              <small>Like mye uansett når man gjetter riktig.</small>
-            </button>
-            <button className={s.scoring === 'early' ? 'on' : ''} onClick={() => set({ scoring: 'early' })}>
-              <b>Tidlig gir mer</b>
-              <small>
-                {s.stepsPerImage} poeng på første steg, ett mindre for hvert steg, og 1 poeng på siste steg før fasiten.
-              </small>
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="panel">
         <h2>Bilder og tid</h2>
         <div className="field">
           <b>Steg per bilde: {s.stepsPerImage}</b>
           <input type="range" min={3} max={15} value={s.stepsPerImage} onChange={(e) => set({ stepsPerImage: Number(e.target.value) })} />
           <p className="help">Antall forvrengte steg før fasiten vises. Standard er 10.</p>
+        </div>
+        <div className="field">
+          <b>Poeng for riktig svar</b>
+          <div className="segmented">
+            <button className={s.scoring === 'one' ? 'on' : ''} onClick={() => set({ scoring: 'one' })}>1 poeng</button>
+            <button className={s.scoring === 'early' ? 'on' : ''} onClick={() => set({ scoring: 'early' })}>Tidlig gir mer</button>
+          </div>
+          <p className="help">
+            {s.scoring === 'early'
+              ? `${s.stepsPerImage} poeng på første steg, så ett mindre for hvert steg, ned til 1 poeng på siste steg før fasiten.`
+              : 'Alltid 1 poeng, uansett hvor tidlig man gjetter.'}
+          </p>
         </div>
         <OptionalSeconds
           label="Bildetid"

@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowRight, BellOff, BellRing, Check, ChevronLeft, ChevronRight, Circle, FastForward, Minus, Pause, Play, Plus, RotateCcw, SkipBack, SkipForward, Smartphone, Square, Timer, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { PublicGame, SessionState, Slide } from '../../shared/protocol';
@@ -73,11 +74,11 @@ export function Presenter({ onStop }: { onStop: () => void }) {
       <header className="topbar">
         <div className="topbar-title">
           <b>{game.title}</b>
-          <span className="live">● Presenterer</span>
+          <span className="live"><Circle className="live-dot" /> Presenterer</span>
         </div>
         <span className="spacer" />
         <button onClick={() => api().focusPresentation()}>Vis presentasjonen</button>
-        <button className="danger" onClick={onStop} title="Avslutt presentasjonen (poengene nullstilles)">■ Avslutt</button>
+        <button className="danger" onClick={onStop} title="Avslutt presentasjonen (poengene nullstilles)"><Square /> Avslutt</button>
       </header>
 
       <div className="presenter-grid">
@@ -85,24 +86,24 @@ export function Presenter({ onStop }: { onStop: () => void }) {
           <h3>Nå: {slideLabel(s, game)}</h3>
           <SlideThumb slide={s} game={game} big />
           <div className="nav-buttons">
-            <button onClick={() => socket.emit('slide:prevImage')} title="Forrige bilde">⏮</button>
-            <button onClick={() => socket.emit('slide:prev')} title="Forrige steg (←)">◀ Forrige</button>
-            <button className="primary big" onClick={() => socket.emit('slide:next')} title="Neste steg (→ / mellomrom)">Neste ▶</button>
+            <button onClick={() => socket.emit('slide:prevImage')} title="Forrige bilde"><SkipBack /></button>
+            <button onClick={() => socket.emit('slide:prev')} title="Forrige steg (←)"><ChevronLeft /> Forrige</button>
+            <button className="primary big" onClick={() => socket.emit('slide:next')} title="Neste steg (→ / mellomrom)">Neste <ChevronRight /></button>
             <button className="gold" disabled={s.kind !== 'image' || s.step >= game.settings.stepsPerImage} onClick={() => socket.emit('slide:final')} title="F">
               Hopp til fasit
             </button>
-            <button onClick={() => socket.emit('slide:nextImage')} title="Neste bilde (N)">⏭</button>
+            <button onClick={() => socket.emit('slide:nextImage')} title="Neste bilde (N)"><SkipForward /></button>
           </div>
           <div className="timer-row">
             {game.settings.imageTimerSec && s.kind === 'image' && (
-              <span className={`pill ${state.imageDeadline ? '' : 'paused'}`}>⏱ Bildetid {imgLeft}s{!state.imageDeadline && state.imagePausedMs ? ' (pause)' : ''}</span>
+              <span className={`pill ${state.imageDeadline ? '' : 'paused'}`}><Timer /> Bildetid {imgLeft}s{!state.imageDeadline && state.imagePausedMs ? ' (pause)' : ''}</span>
             )}
             {game.settings.autoStepSec && s.kind === 'image' && (
               state.autoPaused
-                ? <button className="pill gold" onClick={() => socket.emit('auto:resume')}>⏸ Auto på pause – Fortsett</button>
-                : <span className="pill">▶ Auto: neste om {autoLeft}s</span>
+                ? <button className="pill gold" onClick={() => socket.emit('auto:resume')}><Pause /> Auto på pause – Fortsett</button>
+                : <span className="pill"><Play /> Auto: neste om {autoLeft}s</span>
             )}
-            {state.fastForward && <span className="pill green">⏩ Spoler til fasit…</span>}
+            {state.fastForward && <span className="pill green"><FastForward /> Spoler til fasit…</span>}
           </div>
           <div className="jump">
             <label>
@@ -130,9 +131,9 @@ export function Presenter({ onStop }: { onStop: () => void }) {
               </div>
               <div className="answer-buttons">
                 <button className="green big" onClick={() => socket.emit('answer:correct')} title="R">
-                  ✔ Riktig (+{pointsFor(game.settings, s.kind === 'image' ? s.step : 0)})
+                  <Check /> Riktig (+{pointsFor(game.settings, s.kind === 'image' ? s.step : 0)})
                 </button>
-                <button className="red big" onClick={() => socket.emit('answer:wrong')} title="W">✖ Feil</button>
+                <button className="red big" onClick={() => socket.emit('answer:wrong')} title="W"><X /> Feil</button>
               </div>
             </>
           ) : (
@@ -144,7 +145,7 @@ export function Presenter({ onStop }: { onStop: () => void }) {
             </div>
           )}
           <div className="row">
-            <button onClick={() => socket.emit('round:reset')}>🔔 Ny runde (alle kan buzze)</button>
+            <button onClick={() => socket.emit('round:reset')}><BellRing /> Ny runde (alle kan buzze)</button>
           </div>
         </section>
 
@@ -161,15 +162,15 @@ export function Presenter({ onStop }: { onStop: () => void }) {
                   <div className="score-info">
                     <b>{c.name}</b>
                     <small className={online ? 'ok' : taken ? 'warn' : 'muted'}>
-                      {online ? '📱 tilkoblet' : taken ? '📱 frakoblet' : 'ingen mobil'}
-                      {used && ' · 🔕 brukt'}
+                      {online || taken ? <Smartphone /> : null} {online ? 'tilkoblet' : taken ? 'frakoblet' : 'ingen mobil'}
+                      {used && <> · <BellOff /> brukt</>}
                     </small>
                   </div>
-                  <button onClick={() => socket.emit('score:add', { characterId: c.id, delta: -1 })}>−</button>
+                  <button onClick={() => socket.emit('score:add', { characterId: c.id, delta: -1 })}><Minus /></button>
                   <span className="score-num">{state.scores[c.id] ?? 0}</span>
-                  <button onClick={() => socket.emit('score:add', { characterId: c.id, delta: 1 })}>＋</button>
+                  <button onClick={() => socket.emit('score:add', { characterId: c.id, delta: 1 })}><Plus /></button>
                   <div className="score-more">
-                    {used && <button title="Gi ny sjanse" onClick={() => socket.emit('round:resetPlayer', { characterId: c.id })}>↺ Ny sjanse</button>}
+                    {used && <button title="Gi ny sjanse" onClick={() => socket.emit('round:resetPlayer', { characterId: c.id })}><RotateCcw /> Ny sjanse</button>}
                     <button title="Test buzz-animasjonen" onClick={() => socket.emit('test:buzz', { characterId: c.id })}>Test</button>
                   </div>
                 </li>
@@ -191,11 +192,11 @@ export function Presenter({ onStop }: { onStop: () => void }) {
             <small className="muted">Samme Wi-Fi som PC-en. Én mobil per spiller.</small>
             {state.joinUrl.startsWith('https') && (
               <p className="help">
-                Første gang viser mobilen «Tilkoblingen er ikke privat»: trykk <b>Avansert</b> → <b>Fortsett</b>.
+                Første gang viser mobilen «Tilkoblingen er ikke privat»: trykk <b>Avansert</b> og så <b>Fortsett</b>.
                 Det er trygt – adressen er denne PC-en, som har sitt eget sertifikat.
               </p>
             )}
-            <p className="help">Taster: → neste · ← forrige · F fasit · N neste bilde · R riktig · W feil</p>
+            <p className="help">Taster: <ArrowRight /> neste · <ArrowLeft /> forrige · F fasit · N neste bilde · R riktig · W feil</p>
           </div>
         </section>
       </div>

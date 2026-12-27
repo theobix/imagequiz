@@ -1,3 +1,4 @@
+import { Camera, ChevronLeft, ChevronRight, FolderOpen, PartyPopper, Pause } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../components/Avatar';
 import { ColorPicker, LookPickers, useStuck, type CharacterLook } from './CharacterEditor';
@@ -79,7 +80,7 @@ export function CharacterWizard({
     <div className="ed mobile wizard" ref={scroller}>
       <header className="wiz-top">
         {index > 0 ? (
-          <button className="ghost" onClick={() => go(STEPS[index - 1])}>‹ Tilbake</button>
+          <button className="ghost" onClick={() => go(STEPS[index - 1])}><ChevronLeft /> Tilbake</button>
         ) : onCancel ? (
           <button className="ghost" onClick={onCancel}>Avbryt</button>
         ) : (
@@ -108,7 +109,7 @@ export function CharacterWizard({
             }}
           />
           {error && <p className="wiz-error">{error}</p>}
-          <button type="submit" className="primary wiz-next" disabled={!c.name.trim()}>Neste ›</button>
+          <button type="submit" className="primary wiz-next" disabled={!c.name.trim()}>Neste <ChevronRight /></button>
         </form>
       )}
 
@@ -120,12 +121,12 @@ export function CharacterWizard({
             <Avatar look={c} crop="head" className="wiz-head" />
           </div>
           <button className="primary wiz-next" onClick={() => setFaceOpen('camera')}>
-            📷 {c.face ? 'Ta nytt bilde' : 'Ta bilde'}
+            <Camera /> {c.face ? 'Ta nytt bilde' : 'Ta bilde'}
           </button>
-          <button className="wiz-next" onClick={() => setFaceOpen('pick')}>📁 Velg et bilde du har</button>
+          <button className="wiz-next" onClick={() => setFaceOpen('pick')}><FolderOpen /> Velg et bilde du har</button>
           {c.face ? (
             <>
-              <button className="wiz-next" onClick={() => go('look')}>Neste ›</button>
+              <button className="wiz-next" onClick={() => go('look')}>Neste <ChevronRight /></button>
               <button className="ghost" onClick={() => change({ face: null })}>Bruk tegnet ansikt i stedet</button>
             </>
           ) : (
@@ -139,14 +140,14 @@ export function CharacterWizard({
           <h1>Kle på {c.name}</h1>
           <div className={`char-stage ${stuck ? 'stuck' : ''}`} ref={stageRef} style={{ ['--c' as string]: c.color }}>
             <Avatar look={c} pose={celebrate ? 'celebrate' : 'idle'} className="stage-avatar wiz-avatar" />
-            <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? '⏸ Stå stille' : '🎉 Test feiring'}</button>
+            <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? <><Pause /> Stå stille</> : <><PartyPopper /> Test feiring</>}</button>
           </div>
           <ColorPicker c={c} onChange={change} />
           <LookPickers c={c} onChange={change} />
           <div className="char-footer">
             {error && <p className="wiz-error">{error}</p>}
             <button className="primary wiz-next" disabled={busy} onClick={submit}>
-              {busy ? 'Lagrer…' : editing ? 'Lagre' : 'Bli med! 🎉'}
+              {busy ? 'Lagrer…' : editing ? 'Lagre' : <>Bli med! <PartyPopper /></>}
             </button>
           </div>
         </div>

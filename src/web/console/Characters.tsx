@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { Character, GameFile } from '../../shared/game';
 import { CHARACTER_COLORS, MAX_CHARACTERS, newCharacter } from '../../shared/game';
@@ -58,7 +59,7 @@ export function CharactersTab({ game, update }: { game: GameFile; update: Update
         ))}
         {chars.length < MAX_CHARACTERS && (
           <button className="char-card add" onClick={add}>
-            <div>＋</div>
+            <div><Plus /></div>
             <span>Legg til spiller</span>
             <small>{chars.length} av {MAX_CHARACTERS}</small>
           </button>

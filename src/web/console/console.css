@@ -50,11 +50,14 @@ h3 { font-size: 1rem; margin: 0 0 10px; }
 
 /* ---------- editor ---------- */
 .editor, .presenter { height: 100%; display: flex; flex-direction: column; }
-.topbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #181b28; border-bottom: 1px solid var(--line); }
+.topbar { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #181b28; border-bottom: 1px solid var(--line); }
+.topbar > .primary:last-child { margin-left: auto; }
 .topbar-title { display: flex; flex-direction: column; min-width: 160px; }
 .topbar-title b { font-size: 1.1rem; }
 .topbar-title span { font-size: 0.8em; }
-.tabs { flex: 1; display: flex; gap: 4px; justify-content: center; }
+/* Tabs centred on the window, whatever sits left and right of them. */
+.tabs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 4px; }
+@media (max-width: 1150px) { .tabs { position: static; transform: none; flex: 1; justify-content: center; } }
 .tabs button { background: transparent; border-color: transparent; padding: 8px 16px; }
 .tabs button.on { background: #2a2e44; border-color: #3a3f5c; color: var(--accent); }
 .tab-body { flex: 1; overflow: auto; padding: 18px; }
@@ -215,10 +218,7 @@ button.pill.gold { border-radius: 99px; }
 .tuner-preview { position: relative; background: #000; border-radius: 10px; aspect-ratio: 4 / 3; overflow: hidden; }
 .tuner-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 
-/* Settings: point system */
-.score-picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.score-picks button { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px;
-  border-radius: 12px; background: #20243a; border: 2px solid transparent; }
-.score-picks button small { color: var(--muted, #99a); font-weight: 400; line-height: 1.35; }
-.score-picks button.on { border-color: #ffb300; background: #ffb30018; }
-.score-picks button.on b { color: #ffd54f; }
+/* Settings: two-way choice */
+.segmented { display: inline-flex; padding: 3px; gap: 3px; border-radius: 10px; background: #12141f; border: 1px solid var(--line); align-self: flex-start; }
+.segmented button { border: none; background: transparent; padding: 7px 16px; border-radius: 8px; color: var(--muted, #99a); font-weight: 600; }
+.segmented button.on { background: #2a2e44; color: var(--accent, #ffd54f); }

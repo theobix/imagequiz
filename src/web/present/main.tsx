@@ -1,3 +1,4 @@
+import { ChevronRight, CircleCheck, Crown, Pause, Play, Smartphone } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
@@ -15,6 +16,7 @@ import { theme as getTheme, Theme } from '../themes';
 import { BuzzBurst } from './BuzzBurst';
 import { playBuzzSound, playTick } from './sound';
 import './present.css';
+import '../lib/icons.css';
 
 const BURST_MS = 3000;
 
@@ -73,7 +75,7 @@ function TitleSlide({ game, state, theme }: { game: PublicGame; state: SessionSt
           {game.subtitle && <h2>{game.subtitle}</h2>}
         </div>
         <div className="title-qr">
-          <div className="qr-title">Bli med med mobilen 📱</div>
+          <div className="qr-title">Bli med med mobilen <Smartphone /></div>
           {qr && <img src={qr} alt="" />}
           <div className="qr-url">{shortUrl(state.joinUrl)}</div>
           {state.joinUrl.startsWith('https') && (
@@ -123,7 +125,7 @@ function ImageSlide({ game, state, theme }: { game: PublicGame; state: SessionSt
       </div>
       {!final && (
         <button className="final-btn" onClick={() => socket.emit('slide:final')} title="Hopp til fasit (F)">
-          Fasit ▸
+          Fasit <ChevronRight />
         </button>
       )}
       {final && <div className="final-badge">Fasit</div>}
@@ -149,7 +151,7 @@ function EndSlide({ game, state }: { game: PublicGame; state: SessionState }) {
                 <b>{s}</b>
                 <span>{c.name}</span>
               </div>
-              {winner && <div className="crown">👑</div>}
+              {winner && <div className="crown"><Crown /></div>}
             </div>
           );
         })}
@@ -303,12 +305,12 @@ function App() {
         <div className="timers">
           <Countdown deadline={state.imageDeadline} pausedMs={state.imagePausedMs} total={game.settings.imageTimerSec ?? 0} label="Bildetid" />
           {(state.autoNextAt > 0 || state.autoPaused) && (
-            <div className={`auto-chip ${state.autoPaused ? 'paused' : ''}`}>{state.autoPaused ? '⏸ Auto' : '▶ Auto'}</div>
+            <div className={`auto-chip ${state.autoPaused ? 'paused' : ''}`}>{state.autoPaused ? <><Pause /> Auto</> : <><Play /> Auto</>}</div>
           )}
         </div>
       )}
       {state.fastForward && (
-        <div className="correct-badge">✅ Riktig!{game.settings.scoring === 'early' && state.awarded ? ` +${state.awarded}` : ''}</div>
+        <div className="correct-badge"><CircleCheck /> Riktig!{game.settings.scoring === 'early' && state.awarded ? ` +${state.awarded}` : ''}</div>
       )}
       {locked && !burstChar && slide.kind === 'image' && <AnswerBanner character={locked} state={state} game={game} />}
       {state.showQr && slide.kind === 'image' && <CornerQr url={state.joinUrl} theme={theme} />}

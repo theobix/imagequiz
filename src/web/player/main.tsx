@@ -1,3 +1,4 @@
+import { BellOff, BellRing, Frown, Hourglass, PartyPopper, Pencil, Plus, UserX } from 'lucide-react';
 import { createRoot } from 'react-dom/client';
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Character } from '../../shared/game';
@@ -12,6 +13,7 @@ import { Avatar } from '../components/Avatar';
 import { Snow } from '../components/Snow';
 import { theme as getTheme } from '../themes';
 import './player.css';
+import '../lib/icons.css';
 
 function App() {
   const { state, connected } = useSession();
@@ -111,7 +113,7 @@ function App() {
 function NoCharacters() {
   return (
     <main className="waiting">
-      <div className="waiting-icon">🙈</div>
+      <div className="waiting-icon"><UserX /></div>
       <h1>Ingen ledige figurer</h1>
       <p>Be verten legge til en figur til deg på PC-en.</p>
     </main>
@@ -121,7 +123,7 @@ function NoCharacters() {
 function Waiting() {
   return (
     <main className="waiting">
-      <div className="waiting-icon">⏳</div>
+      <div className="waiting-icon"><Hourglass /></div>
       <h1>Spillet har ikke startet ennå</h1>
       <p>Denne siden oppdaterer seg selv når verten starter presentasjonen.</p>
     </main>
@@ -151,7 +153,7 @@ function Select({ state, chars, onCreate }: { state: SessionState; chars: Charac
         })}
         {onCreate && (
           <button className="card create" onClick={onCreate}>
-            <div className="create-plus">＋</div>
+            <div className="create-plus"><Plus /></div>
             <span>Lag din egen</span>
           </button>
         )}
@@ -318,14 +320,14 @@ function Buzzer({ me, state, onEdit, canSwitch }: { me: Character; state: Sessio
       <header>
         <Avatar look={me} pose="idle" crop="head" className="me-avatar" />
         <div className="me-name" style={{ textShadow: `0 3px 0 ${me.color}, 0 2px 8px #000a` }}>{me.name}</div>
-        {onEdit && <button className="switch" onClick={onEdit}>✏️ Endre utseende</button>}
+        {onEdit && <button className="switch" onClick={onEdit}><Pencil /> Endre utseende</button>}
         {canSwitch && <button className="switch" onClick={() => socket.emit('unclaim')}>Bytt</button>}
       </header>
 
       <div className="scores" style={{ gridTemplateColumns: `repeat(${Math.max(1, Math.min(4, players.length))}, 1fr)` }}>
         {players.map((c) => (
           <div key={c.id} className={`score ${c.id === me.id ? 'mine' : ''} ${buzzed.includes(c.id) ? 'used' : ''}`} style={{ background: c.color }}>
-            {buzzed.includes(c.id) && <i className="used-mark">🔕</i>}
+            {buzzed.includes(c.id) && <i className="used-mark"><BellOff /></i>}
             <span>{c.name}</span>
             <b>{state.scores[c.id] ?? 0}</b>
           </div>
@@ -348,13 +350,13 @@ function Buzzer({ me, state, onEdit, canSwitch }: { me: Character; state: Sessio
       </div>
 
       {info && !lockedBy && <div className="used-info">{info}</div>}
-      {newRound && !lockedBy && open && <div className="toast">🔔 Alle kan buzze igjen!</div>}
+      {newRound && !lockedBy && open && <div className="toast"><BellRing /> Alle kan buzze igjen!</div>}
 
       {lockedChar && (
         <div className={`banner ${iWon ? 'won' : 'lost'}`}>
           {iWon ? (
             <>
-              <div className="big">🎉 DU VAR FØRST! 🎉</div>
+              <div className="big"><PartyPopper /> DU VAR FØRST! <PartyPopper /></div>
               <div>Svar nå!</div>
             </>
           ) : (
@@ -379,7 +381,7 @@ class Crashed extends Component<{ children: ReactNode }, { error: string | null 
     if (!this.state.error) return this.props.children;
     return (
       <main className="waiting">
-        <div className="waiting-icon">😵</div>
+        <div className="waiting-icon"><Frown /></div>
         <h1>Noe gikk galt</h1>
         <p>Last inn siden på nytt. Figuren din blir husket.</p>
         <button className="crash-reload" onClick={() => location.reload()}>Last inn på nytt</button>

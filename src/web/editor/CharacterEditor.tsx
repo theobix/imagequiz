@@ -1,3 +1,4 @@
+import { Camera, PartyPopper, Pause } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Character } from '../../shared/game';
 import { CHARACTER_COLORS } from '../../shared/game';
@@ -88,7 +89,7 @@ export function CharacterEditor({
         {title && <h2 className="char-editor-title">{title}</h2>}
         <div className={`char-stage ${stuck ? 'stuck' : ''}`} ref={stageRef} style={{ ['--c' as string]: c.color }}>
           <Avatar look={c} pose={celebrate ? 'celebrate' : 'idle'} className="stage-avatar" />
-          <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? '⏸ Stå stille' : '🎉 Test feiring'}</button>
+          <button className="ghost" onClick={() => setCelebrate((v) => !v)}>{celebrate ? <><Pause /> Stå stille</> : <><PartyPopper /> Test feiring</>}</button>
         </div>
         <div className="char-form">
           <div className="field">
@@ -99,7 +100,7 @@ export function CharacterEditor({
           <div className="field">
             <b>Ansikt</b>
             <div className="row">
-              <button className="primary" onClick={() => setFaceOpen(true)}>📷 {c.face ? 'Bytt bilde' : 'Legg til bilde'}</button>
+              <button className="primary" onClick={() => setFaceOpen(true)}><Camera /> {c.face ? 'Bytt bilde' : 'Legg til bilde'}</button>
               {c.face && (
                 <button
                   onClick={() => {

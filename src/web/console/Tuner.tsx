@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { GameImage } from '../../shared/game';
 import { DEFAULT_ZOOM_START, filterLabel } from '../../shared/filters';
@@ -112,9 +113,9 @@ export function Tuner({
                 step={step} steps={steps} cover={cover} maxW={960} maxH={720} className="tuner-canvas" />
             </div>
             <div className="preview-steps">
-              <button onClick={() => setStep((s) => Math.max(0, s - 1))}>◀</button>
+              <button onClick={() => setStep((s) => Math.max(0, s - 1))}><ChevronLeft /></button>
               <input type="range" min={0} max={steps} value={step} onChange={(e) => setStep(Number(e.target.value))} />
-              <button onClick={() => setStep((s) => Math.min(steps, s + 1))}>▶</button>
+              <button onClick={() => setStep((s) => Math.min(steps, s + 1))}><ChevronRight /></button>
             </div>
           </section>
         </div>

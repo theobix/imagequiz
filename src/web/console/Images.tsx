@@ -1,3 +1,4 @@
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Crosshair, Dices, FolderPlus, ImagePlus, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { GameFile, GameImage } from '../../shared/game';
 import { newSeed } from '../../shared/game';
@@ -101,14 +102,14 @@ export function ImagesTab({ game, update }: { game: GameFile; update: Update }) 
     >
       <div className="images-list">
         <div className="toolbar">
-          <button className="primary" disabled={busy} onClick={() => add(() => api().importFiles())}>＋ Legg til bilder</button>
-          <button disabled={busy} onClick={() => add(() => api().importFolder())}>📁 Legg til mappe</button>
+          <button className="primary" disabled={busy} onClick={() => add(() => api().importFiles())}><Plus /> Legg til bilder</button>
+          <button disabled={busy} onClick={() => add(() => api().importFolder())}><FolderPlus /> Legg til mappe</button>
           <span className="spacer" />
           <div className="random-group">
-            <button disabled={!game.images.length} onClick={randomizeAll}>🎲 Tilfeldig alle</button>
+            <button disabled={!game.images.length} onClick={randomizeAll}><Dices /> Tilfeldig alle</button>
             <button className={`random-pick ${pickOpen ? 'on' : ''}`} onClick={() => setPickOpen((v) => !v)}
               title="Velg hvilke filtre som kan bli valgt tilfeldig">
-              ⚙ {pool.length === ALL_FILTER_IDS.length ? 'Alle filtre' : `${pool.length} av ${ALL_FILTER_IDS.length} filtre`} ▾
+              <SlidersHorizontal /> {pool.length === ALL_FILTER_IDS.length ? 'Alle filtre' : `${pool.length} av ${ALL_FILTER_IDS.length} filtre`} <ChevronDown />
             </button>
           </div>
         </div>
@@ -130,7 +131,7 @@ export function ImagesTab({ game, update }: { game: GameFile; update: Update }) 
                     return (
                       <button key={id} className={on ? 'on' : ''} title={on && pool.length === 1 ? 'Minst ett filter må være med' : ''}
                         onClick={() => setPool(on ? pool.filter((x) => x !== id) : [...pool, id])}>
-                        {on ? '✓ ' : ''}{filterLabel(id)}
+                        {on && <Check />}{filterLabel(id)}
                       </button>
                     );
                   })}
@@ -142,7 +143,7 @@ export function ImagesTab({ game, update }: { game: GameFile; update: Update }) 
         {busy && <p className="muted">Kopierer bilder…</p>}
         {!game.images.length && !busy && (
           <div className="empty">
-            <div>🖼️</div>
+            <div><ImagePlus /></div>
             <p>Ingen bilder ennå. Legg til bilder eller en hel mappe – eller dra dem inn hit.</p>
           </div>
         )}
@@ -180,15 +181,15 @@ export function ImagesTab({ game, update }: { game: GameFile; update: Update }) 
                 {FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
               </select>
               {SEEDED_FILTERS.includes(img.filter) ? (
-                <button title="Ny tilfeldig variant (samme filter)" onClick={(e) => { e.stopPropagation(); setImage(img.id, { seed: newSeed() }); }}>🎲</button>
+                <button title="Ny tilfeldig variant (samme filter)" onClick={(e) => { e.stopPropagation(); setImage(img.id, { seed: newSeed() }); }}><Dices /></button>
               ) : TUNABLE_FILTERS.includes(img.filter) ? (
-                <button title="Juster for hånd" onClick={(e) => { e.stopPropagation(); setSelected(img.id); setTuning(img.id); }}>🎯</button>
+                <button title="Juster for hånd" onClick={(e) => { e.stopPropagation(); setSelected(img.id); setTuning(img.id); }}><Crosshair /></button>
               ) : (
                 <span className="row-gap" />
               )}
-              <button title="Flytt opp" disabled={i === 0} onClick={(e) => { e.stopPropagation(); move(img.id, i - 1); }}>▲</button>
-              <button title="Flytt ned" disabled={i === game.images.length - 1} onClick={(e) => { e.stopPropagation(); move(img.id, i + 1); }}>▼</button>
-              <button title="Fjern bildet" className="danger" onClick={(e) => { e.stopPropagation(); remove(img); }}>🗑</button>
+              <button title="Flytt opp" disabled={i === 0} onClick={(e) => { e.stopPropagation(); move(img.id, i - 1); }}><ChevronUp /></button>
+              <button title="Flytt ned" disabled={i === game.images.length - 1} onClick={(e) => { e.stopPropagation(); move(img.id, i + 1); }}><ChevronDown /></button>
+              <button title="Fjern bildet" className="danger" onClick={(e) => { e.stopPropagation(); remove(img); }}><Trash2 /></button>
             </li>
           ))}
         </ol>
@@ -229,9 +230,9 @@ function Preview({
           cover={cover} maxW={960} maxH={720} className="preview-canvas" />
       </div>
       <div className="preview-steps">
-        <button onClick={() => setStep((s) => Math.max(0, s - 1))}>◀</button>
+        <button onClick={() => setStep((s) => Math.max(0, s - 1))}><ChevronLeft /></button>
         <input type="range" min={0} max={steps} value={step} onChange={(e) => setStep(Number(e.target.value))} />
-        <button onClick={() => setStep((s) => Math.min(steps, s + 1))}>▶</button>
+        <button onClick={() => setStep((s) => Math.min(steps, s + 1))}><ChevronRight /></button>
         <b>{step >= steps ? 'Fasit' : `Steg ${step + 1}/${steps}`}</b>
       </div>
       <div className="filter-grid">
@@ -241,11 +242,11 @@ function Preview({
       </div>
       <div className="row">
         {SEEDED_FILTERS.includes(img.filter) && (
-          <button onClick={() => { onReseed(); setStep(0); }}>🎲 Ny variant av «{filterLabel(img.filter)}»</button>
+          <button onClick={() => { onReseed(); setStep(0); }}><Dices /> Ny variant av «{filterLabel(img.filter)}»</button>
         )}
         {TUNABLE_FILTERS.includes(img.filter) && (
           <button className="primary" onClick={onTune}>
-            🎯 Juster «{filterLabel(img.filter)}» for hånd{img.focus || img.zoomStart != null ? ' (justert)' : ''}
+            <Crosshair /> Juster «{filterLabel(img.filter)}» for hånd{img.focus || img.zoomStart != null ? ' (justert)' : ''}
           </button>
         )}
       </div>

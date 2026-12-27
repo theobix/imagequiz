@@ -1,3 +1,4 @@
+import { Camera, FolderOpen } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Character } from '../../shared/game';
 import { Avatar, FACE_GUIDES } from '../components/Avatar';
@@ -288,17 +289,17 @@ export function FaceEditor({
               </div>
               <div className="row">
                 <label className="button primary">
-                  📁 Velg bilde
+                  <FolderOpen /> Velg bilde
                   <input type="file" accept="image/*" hidden onChange={(e) => onFile(e.target.files?.[0])} />
                 </label>
                 {mobile && !live ? (
                   // No live camera here (not https): the phone's own camera app, via the file picker.
                   <label className="button">
-                    📷 Ta bilde
+                    <Camera /> Ta bilde
                     <input type="file" accept="image/*" capture="user" hidden onChange={(e) => onFile(e.target.files?.[0])} />
                   </label>
                 ) : (
-                  <button onClick={() => setCamera(true)}>📷 Ta bilde</button>
+                  <button onClick={() => setCamera(true)}><Camera /> Ta bilde</button>
                 )}
               </div>
             </div>
@@ -382,7 +383,7 @@ function Webcam({ onShot, onCancel }: { onShot: (b: ImageBitmap) => void; onCanc
       {count !== null && <div className="webcam-count">{count}</div>}
       <div className="row">
         <button onClick={onCancel}>Tilbake</button>
-        <button className="primary" disabled={!!err || count !== null} onClick={shoot}>📸 Ta bilde</button>
+        <button className="primary" disabled={!!err || count !== null} onClick={shoot}><Camera /> Ta bilde</button>
       </div>
     </div>
   );
