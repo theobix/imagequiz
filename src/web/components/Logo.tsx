@@ -1,5 +1,5 @@
 /**
- * The Imagequiz logo (docs/logo/logo.svg): Lucide's "image" icon with a question mark for the sun,
+ * The Imagequiz logo: Lucide's "image" icon with a question mark for the sun,
  * its top-right corner breaking up into squares like a photo being revealed. Colour: currentColor.
  */
 export function Logo({ className, size }: { className?: string; size?: number | string }) {

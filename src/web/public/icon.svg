@@ -1,4 +1,4 @@
-<!-- App icon: logo A (docs/logo/logo.svg) in gold on a dark rounded tile. Also the source of assets/icon.ico. -->
+<!-- App icon: the logo (components/Logo.tsx) in gold on a dark rounded tile. Also the source of assets/icon.ico. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <rect width="256" height="256" rx="48" fill="#1d2135"/>
   <g transform="translate(-4 -4) scale(11)" fill="none" stroke="#ffd54f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
