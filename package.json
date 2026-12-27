@@ -80,18 +80,11 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Imagequiz",
-      "artifactName": "Imagequiz-Setup-${version}.${ext}"
+      "artifactName": "Imagequiz-Setup-${version}.${ext}",
+      "differentialPackage": false
     },
     "portable": {
       "artifactName": "Imagequiz-Portable-${version}.${ext}"
-    },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "theobix",
-        "repo": "imagequiz",
-        "releaseType": "release"
-      }
-    ]
+    }
   }
 }

@@ -33,20 +33,23 @@ jobs:
           npm run typecheck
           npm run build
 
-      - name: Package and publish to the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: npx electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Package only (manual run)
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+      # electron-builder only builds; the release is made in one go below (letting it upload
+      # both files itself raced and made two releases).
+      - name: Package
         run: npx electron-builder --win --publish never
 
       - uses: actions/upload-artifact@v4
         with:
           name: imagequiz-windows
-          path: |
-            release/*.exe
-            release/latest.yml
+          path: release/*.exe
           if-no-files-found: error
+
+      - name: Release with the two exe files
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/*.exe \
+            --title "Imagequiz ${GITHUB_REF_NAME#v}" \
+            --notes "Download **Imagequiz-Setup-${GITHUB_REF_NAME#v}.exe** to install it (desktop and Start menu shortcuts), or **Imagequiz-Portable-${GITHUB_REF_NAME#v}.exe** to run it without installing. Windows may warn the first time (the app is not signed): click **More info** → **Run anyway**."
