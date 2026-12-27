@@ -160,10 +160,13 @@
 .ed.mobile .stage-avatar, .ed .wiz-look .wiz-avatar { height: 26vh; }
 .ed.mobile .char-stage > button.ghost { position: absolute; right: 6px; bottom: 6px; padding: 6px 10px; font-size: 0.85rem; background: #0007; }
 
-/* Pinned at the top: the character keeps its size, the box around it tightens to the character's
-   own width (the drawing is 280 × 430), so the choices beside and below it show. Only the width
-   changes, so the page below doesn't move. */
-.ed.mobile .char-stage { width: 100%; box-sizing: border-box; margin-inline: auto; transition: width 0.3s ease, box-shadow 0.3s ease; }
-.ed.mobile .char-stage.stuck { width: calc(26vh * 280 / 430 + 16px); box-shadow: 0 6px 16px -4px #000c; }
+/* Pinned: a smaller card in the top-right corner, so the choices get the screen. The bottom margin
+   grows by what the picture loses, so the page below doesn't move while it animates. */
+.ed.mobile .char-stage { --full: 26vh; --small: 19vh; width: 100%; box-sizing: border-box; margin-left: 0; margin-right: 0;
+  transition: width 0.3s ease, margin-left 0.3s ease, margin-bottom 0.3s ease, top 0.3s ease, box-shadow 0.3s ease; }
+.ed.mobile .char-stage .stage-avatar { transition: height 0.3s ease; }
+.ed.mobile .char-stage.stuck { --w: calc(var(--small) * 280 / 430 + 16px); width: var(--w); margin-left: calc(100% - var(--w));
+  margin-bottom: calc(var(--full) - var(--small)); top: 8px; z-index: 3; box-shadow: 0 6px 18px -2px #000d; }
+.ed.mobile .char-stage.stuck .stage-avatar { height: var(--small); }
 .ed.mobile .char-stage > button.ghost { transition: opacity 0.2s; }
 .ed.mobile .char-stage.stuck > button.ghost { opacity: 0; pointer-events: none; }

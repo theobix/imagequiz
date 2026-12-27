@@ -22,13 +22,30 @@ export function useStuck<T extends HTMLElement>(enabled: boolean) {
     while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
     if (!scroller) return;
     const sc = scroller;
-    const check = () => {
+    // Scroll distance at which it sticks, measured while it sits in its normal place (the pinned
+    // look moves it, so it can't be measured from where it is then).
+    let at = -1;
+    const measure = () => {
+      if (el.classList.contains('stuck')) return;
       const top = parseFloat(getComputedStyle(el).top) || 0;
-      setStuck(sc.scrollTop > 0 && el.getBoundingClientRect().top - sc.getBoundingClientRect().top <= top + 1);
+      const natural = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+      if (natural - sc.scrollTop > top + 1) at = natural - top; // not stuck right now: a true reading
+    };
+    const check = () => {
+      if (at < 0) measure();
+      setStuck(at >= 0 && sc.scrollTop > at);
     };
     check();
+    const onResize = () => {
+      at = -1;
+      check();
+    };
     sc.addEventListener('scroll', check, { passive: true });
-    return () => sc.removeEventListener('scroll', check);
+    window.addEventListener('resize', onResize);
+    return () => {
+      sc.removeEventListener('scroll', check);
+      window.removeEventListener('resize', onResize);
+    };
   }, [enabled]);
   return [ref, stuck] as const;
 }
