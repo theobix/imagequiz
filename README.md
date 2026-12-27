@@ -7,7 +7,7 @@
 Think of it as a mix of **Kahoot** and a **Jackbox party game**, built for a family or friends night around one TV:
 **You bring the content.** Use your own photos – holiday pictures, baby photos of the guests, close-ups of things in the house, famous places – and the app turns them into a quiz. **Nothing is uploaded anywhere: the whole party game runs on your own PC and your own Wi-Fi**.
 
-Play with family and friends, create your own avatars using phone camera, and reminisce over shared memories together!
+Play with family and friends, create your own avatars using phone camera, and reminisce over shared memories together. Or create your own trivia game using images of for example landmarks, people, paintings, places, etc.!
 
 > **Warning: this project is 100% AI-generated and has not been reviewed by a human.** The code, the design and this README were written by an AI coding assistant from a user's instructions. It has been tried out at a family game night, but nobody has read through the code. Use it at your own risk, and don't expose the server to the internet.
 
